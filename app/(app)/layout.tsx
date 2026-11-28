@@ -9,7 +9,7 @@ import { signOutAction } from "@/app/actions/auth";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar } from "@/components/ui/Avatar";
 import { endOfDay, todayKey, startOfDay } from "@/lib/dates";
-import { BRAND } from "@/lib/brand";
+import { BrandLogo } from "@/components/BrandLogo";
 import { BacklogQuickCapture } from "@/components/backlog/BacklogQuickCapture";
 
 export default async function AppLayout({
@@ -55,7 +55,7 @@ export default async function AppLayout({
           href="/dashboard"
           className="px-2.5 pb-4 font-display text-lg font-bold tracking-tight text-text"
         >
-          {BRAND.name}
+          <BrandLogo size={26} />
         </Link>
 
         <nav className="flex flex-col gap-0.5">
@@ -92,7 +92,7 @@ export default async function AppLayout({
         {/* Mobile top bar: brand only; navigation lives in the bottom bar */}
         <header className="border-b border-border bg-surface-2 px-4 py-3 md:hidden print:hidden">
           <Link href="/dashboard" className="font-display text-lg font-bold text-text">
-            {BRAND.name}
+            <BrandLogo size={26} />
           </Link>
         </header>
 
