@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="512" height="512">
+  <title>NutriApp</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1254" y2="1254" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22612F"/>
+      <stop offset="1" stop-color="#6CC07A"/>
+    </linearGradient>
+  </defs>
+  <rect width="1254" height="1254" rx="270" fill="url(#bg)"/>
+  <path fill="#FFFFFF" d="M1000 240 C1020 360 1020 520 980 640 C930 800 780 900 540 920 C470 925 420 940 400 972 Q390 990 376 972 C400 800 480 700 520 620 C560 540 560 480 470 410 C420 370 500 250 1000 240 Z"/>
+</svg>

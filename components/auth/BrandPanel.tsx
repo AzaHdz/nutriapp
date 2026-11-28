@@ -1,5 +1,5 @@
-import { BRAND } from "@/lib/brand";
 import { TIER_LIMITS } from "@/lib/limits";
+import { BrandLogo } from "@/components/BrandLogo";
 
 // Value proposition shown on the auth screens. Benefit first, then the feature
 // that backs it: every claim here must stay true to what the app does.
@@ -20,7 +20,7 @@ const FREE_CONSULTATIONS = TIER_LIMITS.FREE.consultationsPerMonth;
 export function BrandPanel() {
   return (
     <div className="hidden w-[46%] shrink-0 flex-col bg-brand-panel p-14 lg:flex">
-      <div className="font-display text-2xl font-bold text-on-brand-panel">{BRAND.name}</div>
+      <BrandLogo size={36} className="font-display text-2xl font-bold text-on-brand-panel" />
 
       <div className="mt-auto">
         <h2 className="max-w-md text-pretty font-display text-[38px] font-semibold leading-[1.15] tracking-tight text-on-brand-panel">
@@ -50,7 +50,7 @@ export function BrandPanel() {
 export function BrandMobileHeader() {
   return (
     <div className="mb-8 lg:hidden">
-      <div className="font-display text-xl font-bold text-primary">{BRAND.name}</div>
+      <BrandLogo size={30} className="font-display text-xl font-bold text-primary" />
       <p className="mt-1 text-sm text-text-2">{MOBILE_TAGLINE}</p>
     </div>
   );
