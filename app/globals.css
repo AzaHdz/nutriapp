@@ -115,6 +115,7 @@
 
   /* Fonts self-hosted via next/font (see app/layout.tsx) */
   --font-display: var(--font-bricolage), sans-serif; /* headings only */
+  --font-wordmark: var(--font-playfair), Georgia, serif; /* brand name only (BrandLogo) */
   --font-sans: var(--font-dm-sans), system-ui, sans-serif; /* UI and body */
   --font-mono: var(--font-plex-mono), monospace; /* clinical figures, tabular-nums */
 

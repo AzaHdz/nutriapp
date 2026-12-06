@@ -10,13 +10,13 @@
  * be added in Vercel. The email sender comes from EMAIL_FROM once you verify
  * that domain in Resend.
  */
-const name = "NutriApp";
+const name = "Nuterly";
 
 export const BRAND = {
   name,
   tagline: "Nutrición asistida por IA",
   description: "Expedientes, consultas y planes alimenticios con IA para nutriólogos",
-  /** Default sender; override with EMAIL_FROM (e.g. "NutriApp <hola@tudominio.com>"). */
+  /** Default sender; override with EMAIL_FROM (e.g. "Nuterly <hola@nuterly.com>"). */
   emailFrom: process.env.EMAIL_FROM ?? `${name} <onboarding@resend.dev>`,
 } as const;
 
