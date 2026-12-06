@@ -6,7 +6,7 @@ export function BrandLogo({ size = 28, className = "" }: { size?: number; classN
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <Image src="/brand/nutriapp-icon.svg" alt="" width={size} height={size} className="shrink-0" loading="eager" />
-      <span>{BRAND.name}</span>
+      <span className="font-wordmark text-[1.15em] font-semibold italic leading-none tracking-[0.01em]">{BRAND.name}</span>
     </span>
   );
 }

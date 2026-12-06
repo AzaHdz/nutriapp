@@ -20,7 +20,7 @@ const FREE_CONSULTATIONS = TIER_LIMITS.FREE.consultationsPerMonth;
 export function BrandPanel() {
   return (
     <div className="hidden w-[46%] shrink-0 flex-col bg-brand-panel p-14 lg:flex">
-      <BrandLogo size={36} className="font-display text-2xl font-bold text-on-brand-panel" />
+      <BrandLogo size={36} className="text-2xl text-on-brand-panel" />
 
       <div className="mt-auto">
         <h2 className="max-w-md text-pretty font-display text-[38px] font-semibold leading-[1.15] tracking-tight text-on-brand-panel">
@@ -50,7 +50,7 @@ export function BrandPanel() {
 export function BrandMobileHeader() {
   return (
     <div className="mb-8 lg:hidden">
-      <BrandLogo size={30} className="font-display text-xl font-bold text-primary" />
+      <BrandLogo size={30} className="text-xl text-primary" />
       <p className="mt-1 text-sm text-text-2">{MOBILE_TAGLINE}</p>
     </div>
   );
