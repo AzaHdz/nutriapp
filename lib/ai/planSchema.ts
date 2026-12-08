@@ -24,7 +24,7 @@ export const MealPlan = z.object({
     carbs_g: z.number(),
     fat_g: z.number(),
   }),
-  meals: z.array(Meal).describe("Exactamente 5 comidas"),
+  meals: z.array(Meal).describe("Las comidas del día en orden; exactamente target.mealsCount"),
   generalRecommendations: z
     .array(z.string())
     .describe("Hidratación, actividad física, hábitos — máximo 6"),

@@ -10,7 +10,9 @@ import { PlanPanel } from "@/components/PlanPanel";
 import { Card } from "@/components/ui/Card";
 import { Stat } from "@/components/ui/Stat";
 import { Badge } from "@/components/ui/Badge";
-import { GeneratePlanButton, ApproveButton } from "@/components/ConsultationActions";
+import { ApproveButton } from "@/components/ConsultationActions";
+import { PlanSetup } from "@/components/PlanSetup";
+import { PlanSettings } from "@/lib/planSettings";
 
 export default async function ConsultationPage({
   params,
@@ -27,6 +29,9 @@ export default async function ConsultationPage({
   if (!consultation) notFound();
 
   const plan = consultation.finalPlan ? MealPlan.parse(consultation.finalPlan) : null;
+  // Consultations from before the pre-step have no settings; the form starts from defaults
+  const parsedSettings = PlanSettings.safeParse(consultation.planSettings);
+  const savedSettings = parsedSettings.success ? parsedSettings.data : null;
 
   const measurements: [string, number | null, string][] = [
     ["Peso", consultation.weight, "kg"],
@@ -62,7 +67,6 @@ export default async function ConsultationPage({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <GeneratePlanButton consultationId={consultation.id} hasPlan={Boolean(plan)} />
           {plan && <ApproveButton consultationId={consultation.id} approved={Boolean(consultation.approvedAt)} />}
         </div>
       </div>
@@ -93,14 +97,21 @@ export default async function ConsultationPage({
         </div>
       </Card>
 
+      {/* Pre-step: energy target, meals and macros before calling the AI */}
+      <PlanSetup
+        consultationId={consultation.id}
+        hasPlan={Boolean(plan)}
+        saved={savedSettings}
+        patient={{
+          weightKg: consultation.weight,
+          heightCm: consultation.height,
+          age: ageInYears(consultation.patient.birthDate),
+          gender: consultation.patient.gender,
+        }}
+      />
+
       {/* Plan */}
-      {!plan ? (
-        <div className="flex flex-col items-center gap-4 rounded-card border border-dashed border-border-strong p-10 text-center">
-          <p className="text-sm text-text-3">
-            Aún no se genera el plan. Usa &ldquo;Generar plan con IA&rdquo; para crear un borrador.
-          </p>
-        </div>
-      ) : (
+      {plan && (
         <PlanPanel
           consultationId={consultation.id}
           plan={plan}
