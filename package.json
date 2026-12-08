@@ -12,6 +12,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:seed": "node --env-file=.env --env-file=.env.local prisma/seed.mjs",
+    "db:seed:demo": "node --env-file=.env --env-file=.env.local prisma/seed-demo.mjs",
     "requests:export": "node --env-file=.env --env-file=.env.local scripts/export-feature-requests.mjs",
     "requests:analyze": "node --env-file=.env --env-file=.env.local scripts/analyze-feature-requests.mjs",
     "postinstall": "prisma generate"
