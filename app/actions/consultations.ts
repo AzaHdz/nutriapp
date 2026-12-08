@@ -9,6 +9,8 @@ import { generatePlan } from "@/lib/ai/generatePlan";
 import { MealPlan } from "@/lib/ai/planSchema";
 import { ageInYears, validatePlan } from "@/lib/calculations";
 import { BRAND } from "@/lib/brand";
+import { PlanSettings } from "@/lib/planSettings";
+import { defaultMealNames, mealKcalTargets, splitToGrams } from "@/lib/macros";
 import {
   TIER_LIMITS,
   MAX_GENERATIONS_PER_CONSULTATION,
@@ -104,8 +106,18 @@ export async function createConsultation(formData: FormData) {
   redirect(`/consultas/${consultation.id}`);
 }
 
-export async function generatePlanAction(consultationId: string) {
+export async function generatePlanAction(consultationId: string, rawSettings: unknown) {
   const { userId, tier } = await requireUser();
+
+  const parsedSettings = PlanSettings.safeParse(rawSettings);
+  if (!parsedSettings.success) {
+    return {
+      ok: false as const,
+      error: parsedSettings.error.issues.map((i) => i.message).join(", "),
+    };
+  }
+  const settings = parsedSettings.data;
+  const macros = splitToGrams(settings.kcalTarget, settings.macroPct);
 
   const consultation = await prisma.consultation.findFirst({
     where: { id: consultationId, userId },
@@ -151,15 +163,37 @@ export async function generatePlanAction(consultationId: string) {
       ...(consultation.results ? { results: consultation.results } : {}),
       goals: consultation.goals,
       restrictions: consultation.restrictions,
+      target: {
+        dailyKcalTarget: settings.kcalTarget,
+        mealsCount: settings.mealsCount,
+        macros,
+        meals: mealKcalTargets(defaultMealNames(settings.mealsCount), settings.kcalTarget),
+      },
     },
     { nutritionistStyle: consultation.user.promptStyle }
   );
+
+  // The nutritionist's numbers win over whatever the model wrote back (§3.5:
+  // the LLM's arithmetic is never trusted). generatedPlan keeps the raw output.
+  const plan = {
+    ...result.plan,
+    dailyKcalTarget: settings.kcalTarget,
+    macros,
+    warnings:
+      result.plan.meals.length === settings.mealsCount
+        ? result.plan.warnings
+        : [
+            ...result.plan.warnings,
+            `Pediste ${settings.mealsCount} tiempos de comida y el borrador trae ${result.plan.meals.length}. Ajústalo en el editor.`,
+          ],
+  };
 
   await prisma.consultation.update({
     where: { id: consultation.id },
     data: {
       generatedPlan: result.plan,
-      finalPlan: result.plan, // starting point for editing
+      finalPlan: plan, // starting point for editing
+      planSettings: settings,
       promptVersion: result.promptVersion,
       aiModel: result.model,
       inputTokens: result.inputTokens,
