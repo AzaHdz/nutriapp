@@ -75,14 +75,21 @@ export default async function ConsultationPage({
           ))}
         </div>
         <div className="mt-4 grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
-          <div>
-            <p className="text-xs text-text-3">Objetivos</p>
-            <p className="text-sm text-text">{consultation.goals}</p>
-          </div>
-          <div>
-            <p className="text-xs text-text-3">Restricciones</p>
-            <p className="text-sm text-text">{consultation.restrictions}</p>
-          </div>
+          {(
+            [
+              ["Diagnóstico", consultation.diagnosis],
+              ["Resultados", consultation.results],
+              ["Objetivos", consultation.goals],
+              ["Restricciones", consultation.restrictions],
+            ] as const
+          )
+            .filter(([, text]) => text)
+            .map(([label, text]) => (
+              <div key={label}>
+                <p className="text-xs text-text-3">{label}</p>
+                <p className="whitespace-pre-line text-sm text-text">{text}</p>
+              </div>
+            ))}
         </div>
       </Card>
 

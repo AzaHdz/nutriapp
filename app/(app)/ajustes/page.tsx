@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { SettingsForm } from "@/components/SettingsForm";
 import { BRAND } from "@/lib/brand";
+import { formatMxPhone } from "@/lib/whatsapp/link";
 
 export default async function SettingsPage() {
   const { userId, tier } = await requireUser();
@@ -12,7 +13,7 @@ export default async function SettingsPage() {
   const [user, usedThisMonth] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
-      select: { name: true, licenseNumber: true, logoUrl: true, promptStyle: true },
+      select: { name: true, licenseNumber: true, whatsapp: true, logoUrl: true, promptStyle: true },
     }),
     consultationsUsedThisMonth(userId),
   ]);
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
       <SettingsForm
         name={user?.name ?? ""}
         licenseNumber={user?.licenseNumber ?? ""}
+        whatsapp={user?.whatsapp ? formatMxPhone(user.whatsapp) : ""}
         logoUrl={user?.logoUrl ?? ""}
         promptStyle={user?.promptStyle ?? ""}
       />

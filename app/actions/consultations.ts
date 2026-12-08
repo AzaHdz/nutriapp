@@ -15,21 +15,41 @@ import {
   consultationsUsedThisMonth,
 } from "@/lib/limits";
 
+/** A measurement typed in the form: only the number ("80", "79,5"), within a plausible
+ *  range. The field already blocks letters; this covers anything that bypasses it. */
+function measure(label: string, unit: string, min: number, max: number) {
+  return z.preprocess(
+    (v) => (typeof v === "string" ? v.trim().replace(",", ".") : v),
+    z.coerce
+      .number({ error: `${label}: escribe solo el número, sin unidades` })
+      .min(min, `${label} debe estar entre ${min} y ${max} ${unit}`)
+      .max(max, `${label} debe estar entre ${min} y ${max} ${unit}`)
+  );
+}
+
+/** Same as measure, but an empty field means "not measured". */
+function optionalMeasure(label: string, unit: string, min: number, max: number) {
+  return z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    measure(label, unit, min, max).optional()
+  );
+}
+
+const optionalText = z.string().max(2000, "Máximo 2000 caracteres").optional();
+
 const ConsultationInput = z.object({
   patientId: z.string().min(1),
-  weight: z.coerce.number().positive("Peso inválido"),
-  height: z.coerce.number().positive("Altura inválida"),
-  waist: z.coerce.number().positive().optional().or(z.literal("")),
-  hip: z.coerce.number().positive().optional().or(z.literal("")),
-  arm: z.coerce.number().positive().optional().or(z.literal("")),
-  bodyFatPct: z.coerce.number().min(1).max(70).optional().or(z.literal("")),
-  goals: z.string().min(3, "Describe el objetivo"),
+  weight: measure("El peso", "kg", 1, 400),
+  height: measure("La altura", "cm", 30, 250),
+  waist: optionalMeasure("La cintura", "cm", 5, 250),
+  hip: optionalMeasure("La cadera", "cm", 5, 250),
+  arm: optionalMeasure("El brazo", "cm", 5, 250),
+  bodyFatPct: optionalMeasure("El % de grasa", "%", 1, 70),
+  diagnosis: optionalText,
+  results: optionalText,
+  goals: z.string().trim().min(3, "Describe los objetivos").max(2000, "Máximo 2000 caracteres"),
   restrictions: z.string().default(""),
 });
-
-function num(v: number | "" | undefined): number | null {
-  return typeof v === "number" ? v : null;
-}
 
 export async function createConsultation(formData: FormData) {
   const { userId, tier } = await requireUser();
@@ -70,10 +90,12 @@ export async function createConsultation(formData: FormData) {
       patientId: d.patientId,
       weight: d.weight,
       height: d.height,
-      waist: num(d.waist),
-      hip: num(d.hip),
-      arm: num(d.arm),
-      bodyFatPct: num(d.bodyFatPct),
+      waist: d.waist ?? null,
+      hip: d.hip ?? null,
+      arm: d.arm ?? null,
+      bodyFatPct: d.bodyFatPct ?? null,
+      diagnosis: d.diagnosis?.trim() || null,
+      results: d.results?.trim() || null,
       goals: d.goals,
       restrictions: d.restrictions || "Sin restricciones declaradas",
     },
@@ -124,6 +146,9 @@ export async function generatePlanAction(consultationId: string) {
         armCm: consultation.arm,
         bodyFatPct: consultation.bodyFatPct,
       },
+      // Only when written, so the model doesn't read an empty field as "no diagnosis"
+      ...(consultation.diagnosis ? { diagnosis: consultation.diagnosis } : {}),
+      ...(consultation.results ? { results: consultation.results } : {}),
       goals: consultation.goals,
       restrictions: consultation.restrictions,
     },

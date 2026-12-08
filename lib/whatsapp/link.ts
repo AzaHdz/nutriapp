@@ -26,6 +26,18 @@ export function normalizeMxPhone(raw?: string | null): string | null {
   return null;
 }
 
+/** Mexican E.164 (`523312345678`) → how people write it: "33 1234 5678" for the
+ *  two-digit area codes (CDMX, Guadalajara, Monterrey), "222 123 4567" for the rest.
+ *  Anything else comes back as it was. */
+export function formatMxPhone(e164: string): string {
+  const d = e164.replace(/\D/g, "");
+  if (d.length !== 12 || !d.startsWith("52")) return e164;
+  const n = d.slice(2);
+  return /^(55|33|81)/.test(n)
+    ? `${n.slice(0, 2)} ${n.slice(2, 6)} ${n.slice(6)}`
+    : `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`;
+}
+
 export function whatsAppLink(e164: string, message: string): string {
   return `https://wa.me/${e164}?text=${encodeURIComponent(message)}`;
 }

@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { updatePatient } from "@/app/actions/patients";
 import { Field } from "@/components/ui/Field";
 import { Input, Textarea, Select } from "@/components/ui/Input";
+import { PhoneInput } from "@/components/ui/NumberInput";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { dateForInput } from "@/lib/dates";
 
@@ -70,7 +71,7 @@ export default async function EditPatientPage({
             htmlFor="phone"
             hint="Se usa para el recordatorio de cita por WhatsApp"
           >
-            <Input id="phone" name="phone" defaultValue={patient.phone ?? ""} />
+            <PhoneInput id="phone" name="phone" defaultValue={patient.phone} placeholder="33 1234 5678" />
           </Field>
         </div>
 

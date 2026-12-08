@@ -12,6 +12,8 @@ export type PlanInput = {
     armCm?: number | null;
     bodyFatPct?: number | null;
   };
+  diagnosis?: string;
+  results?: string;
   goals: string;
   restrictions: string;
 };

@@ -1,6 +1,7 @@
 import { createPatient } from "@/app/actions/patients";
 import { Field } from "@/components/ui/Field";
 import { Input, Textarea, Select } from "@/components/ui/Input";
+import { PhoneInput } from "@/components/ui/NumberInput";
 import { Button } from "@/components/ui/Button";
 
 export default function NewPatientPage() {
@@ -31,7 +32,7 @@ export default function NewPatientPage() {
             <Input id="email" name="email" type="email" />
           </Field>
           <Field label="Teléfono" htmlFor="phone">
-            <Input id="phone" name="phone" />
+            <PhoneInput id="phone" name="phone" placeholder="33 1234 5678" />
           </Field>
         </div>
 
