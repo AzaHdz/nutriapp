@@ -10,6 +10,7 @@ import { MealPlan } from "@/lib/ai/planSchema";
 import { ageInYears, validatePlan } from "@/lib/calculations";
 import { BRAND } from "@/lib/brand";
 import { PlanSettings } from "@/lib/planSettings";
+import { resolveBodyFat } from "@/lib/bodyFat";
 import { defaultMealNames, mealKcalTargets, splitToGrams } from "@/lib/macros";
 import {
   TIER_LIMITS,
@@ -47,6 +48,11 @@ const ConsultationInput = z.object({
   hip: optionalMeasure("La cadera", "cm", 5, 250),
   arm: optionalMeasure("El brazo", "cm", 5, 250),
   bodyFatPct: optionalMeasure("El % de grasa", "%", 1, 70),
+  neck: optionalMeasure("El cuello", "cm", 20, 70),
+  skinfoldBiceps: optionalMeasure("El pliegue bicipital", "mm", 2, 80),
+  skinfoldTriceps: optionalMeasure("El pliegue tricipital", "mm", 2, 80),
+  skinfoldSubscapular: optionalMeasure("El pliegue subescapular", "mm", 2, 80),
+  skinfoldSuprailiac: optionalMeasure("El pliegue suprailiaco", "mm", 2, 80),
   diagnosis: optionalText,
   results: optionalText,
   goals: z.string().trim().min(3, "Describe los objetivos").max(2000, "Máximo 2000 caracteres"),
@@ -82,9 +88,27 @@ export async function createConsultation(formData: FormData) {
   // Make sure the patient belongs to this nutritionist
   const patient = await prisma.patient.findFirst({
     where: { id: d.patientId, userId },
-    select: { id: true },
+    select: { id: true, birthDate: true, gender: true },
   });
   if (!patient) return { ok: false as const, error: "Paciente no encontrado" };
+
+  // Recalculated here from the measurements: the form shows the same number,
+  // but what gets saved never depends on the client's arithmetic.
+  const bodyFat = resolveBodyFat({
+    gender: patient.gender,
+    age: ageInYears(patient.birthDate),
+    heightCm: d.height,
+    manualPct: d.bodyFatPct,
+    neckCm: d.neck,
+    waistCm: d.waist,
+    hipCm: d.hip,
+    skinfolds: {
+      biceps: d.skinfoldBiceps,
+      triceps: d.skinfoldTriceps,
+      subscapular: d.skinfoldSubscapular,
+      suprailiac: d.skinfoldSuprailiac,
+    },
+  });
 
   const consultation = await prisma.consultation.create({
     data: {
@@ -95,7 +119,13 @@ export async function createConsultation(formData: FormData) {
       waist: d.waist ?? null,
       hip: d.hip ?? null,
       arm: d.arm ?? null,
-      bodyFatPct: d.bodyFatPct ?? null,
+      neck: d.neck ?? null,
+      skinfoldBiceps: d.skinfoldBiceps ?? null,
+      skinfoldTriceps: d.skinfoldTriceps ?? null,
+      skinfoldSubscapular: d.skinfoldSubscapular ?? null,
+      skinfoldSuprailiac: d.skinfoldSuprailiac ?? null,
+      bodyFatPct: bodyFat?.pct ?? null,
+      bodyFatMethod: bodyFat?.method ?? null,
       diagnosis: d.diagnosis?.trim() || null,
       results: d.results?.trim() || null,
       goals: d.goals,
@@ -156,6 +186,7 @@ export async function generatePlanAction(consultationId: string, rawSettings: un
         waistCm: consultation.waist,
         hipCm: consultation.hip,
         armCm: consultation.arm,
+        neckCm: consultation.neck,
         bodyFatPct: consultation.bodyFatPct,
       },
       // Only when written, so the model doesn't read an empty field as "no diagnosis"

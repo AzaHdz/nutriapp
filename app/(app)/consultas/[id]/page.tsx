@@ -12,6 +12,8 @@ import { Stat } from "@/components/ui/Stat";
 import { Badge } from "@/components/ui/Badge";
 import { ApproveButton } from "@/components/ConsultationActions";
 import { PlanSetup } from "@/components/PlanSetup";
+import { BodyFatReference } from "@/components/BodyFatReference";
+import { BODY_FAT_METHOD_LABELS, type BodyFatMethod } from "@/lib/bodyFat";
 import { PlanSettings } from "@/lib/planSettings";
 
 export default async function ConsultationPage({
@@ -38,9 +40,22 @@ export default async function ConsultationPage({
     ["Altura", consultation.height, "cm"],
     ["Cintura", consultation.waist, "cm"],
     ["Cadera", consultation.hip, "cm"],
+    ["Cuello", consultation.neck, "cm"],
     ["Brazo", consultation.arm, "cm"],
     ["Grasa", consultation.bodyFatPct, "%"],
   ];
+  const age = ageInYears(consultation.patient.birthDate);
+  const bodyFatMethod =
+    consultation.bodyFatMethod && consultation.bodyFatMethod in BODY_FAT_METHOD_LABELS
+      ? BODY_FAT_METHOD_LABELS[consultation.bodyFatMethod as BodyFatMethod]
+      : null;
+  const skinfolds: [string, number | null][] = [
+    ["Bicipital", consultation.skinfoldBiceps],
+    ["Tricipital", consultation.skinfoldTriceps],
+    ["Subescapular", consultation.skinfoldSubscapular],
+    ["Suprailiaco", consultation.skinfoldSuprailiac],
+  ];
+  const hasSkinfolds = skinfolds.some(([, v]) => v != null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -73,11 +88,26 @@ export default async function ConsultationPage({
 
       {/* Anthropometrics */}
       <Card className="p-5">
-        <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
+        <div className="grid grid-cols-4 gap-4 sm:grid-cols-7">
           {measurements.map(([label, value, unit]) => (
             <Stat key={label} label={label} value={value ?? "—"} unit={value != null ? unit : undefined} />
           ))}
         </div>
+        {hasSkinfolds && (
+          <p className="mt-3 text-[12.5px] tabular-nums text-text-2">
+            <span className="text-text-3">Pliegues (mm): </span>
+            {skinfolds.map(([label, v]) => `${label} ${v ?? "—"}`).join(" · ")}
+          </p>
+        )}
+        {consultation.bodyFatPct != null && (
+          <div className="mt-4 border-t border-border pt-4">
+            <p className="mb-2 text-xs text-text-3">
+              % grasa {consultation.bodyFatPct.toFixed(1)}%{bodyFatMethod ? ` · ${bodyFatMethod}` : ""} contra la
+              referencia de su edad
+            </p>
+            <BodyFatReference pct={consultation.bodyFatPct} age={age} gender={consultation.patient.gender} />
+          </div>
+        )}
         <div className="mt-4 grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
           {(
             [
@@ -105,7 +135,7 @@ export default async function ConsultationPage({
         patient={{
           weightKg: consultation.weight,
           heightCm: consultation.height,
-          age: ageInYears(consultation.patient.birthDate),
+          age,
           gender: consultation.patient.gender,
         }}
       />

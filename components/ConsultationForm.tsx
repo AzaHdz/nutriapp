@@ -7,6 +7,8 @@ import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
 import { Textarea } from "@/components/ui/Input";
 import { NumberInput } from "@/components/ui/NumberInput";
+import { BodyFatReference } from "@/components/BodyFatReference";
+import { BODY_FAT_METHOD_LABELS, classifyBodyFat, resolveBodyFat, skinfoldCount } from "@/lib/bodyFat";
 import { Button } from "@/components/ui/Button";
 import type { Gender } from "@prisma/client";
 
@@ -22,6 +24,21 @@ export function ConsultationForm({
 }) {
   const [weight, setWeight] = useState("");
   const [height, setHeight] = useState("");
+  // Fields that feed the body fat calculation
+  const [m, setM] = useState({
+    bodyFatPct: "",
+    neck: "",
+    waist: "",
+    hip: "",
+    biceps: "",
+    triceps: "",
+    subscapular: "",
+    suprailiac: "",
+  });
+  const bind = (key: keyof typeof m) => ({
+    value: m[key],
+    onValueChange: (v: string) => setM((prev) => ({ ...prev, [key]: v })),
+  });
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +61,25 @@ export function ConsultationForm({
     ? Math.round(bmrMifflin({ weightKg: w, heightCm: h, age, gender }) * ACTIVITY_FACTORS.sedentary)
     : null;
 
+  // Same rule as the server: typed > 4 skinfolds > Navy
+  const n = (v: string) => (v.trim() === "" ? null : Number(v));
+  const skinfolds = { biceps: n(m.biceps), triceps: n(m.triceps), subscapular: n(m.subscapular), suprailiac: n(m.suprailiac) };
+  const foldsFilled = skinfoldCount(skinfolds);
+  const bodyFat = hasBasics
+    ? resolveBodyFat({
+        gender,
+        age,
+        heightCm: h,
+        manualPct: n(m.bodyFatPct),
+        neckCm: n(m.neck),
+        waistCm: n(m.waist),
+        hipCm: n(m.hip),
+        skinfolds,
+      })
+    : null;
+  const bodyFatClass = bodyFat ? classifyBodyFat(bodyFat.pct, age, gender) : null;
+  const navyNeeds = gender === "MALE" ? "cuello y cintura" : "cuello, cintura y cadera";
+
   const rangeText = { in: "text-range-in", out: "text-range-out", critical: "text-range-critical" } as const;
 
   return (
@@ -64,19 +100,46 @@ export function ConsultationForm({
             <Field label="Altura *" htmlFor="height">
               <NumberInput id="height" name="height" unit="cm" decimals={1} required value={height} onValueChange={setHeight} placeholder="175" />
             </Field>
-            <Field label="Grasa corporal" htmlFor="bodyFatPct">
-              <NumberInput id="bodyFatPct" name="bodyFatPct" unit="%" decimals={1} />
-            </Field>
             <Field label="Cintura" htmlFor="waist">
-              <NumberInput id="waist" name="waist" unit="cm" decimals={1} />
+              <NumberInput id="waist" name="waist" unit="cm" decimals={1} {...bind("waist")} />
             </Field>
             <Field label="Cadera" htmlFor="hip">
-              <NumberInput id="hip" name="hip" unit="cm" decimals={1} />
+              <NumberInput id="hip" name="hip" unit="cm" decimals={1} {...bind("hip")} />
+            </Field>
+            <Field label="Cuello" htmlFor="neck">
+              <NumberInput id="neck" name="neck" unit="cm" decimals={1} {...bind("neck")} />
             </Field>
             <Field label="Brazo" htmlFor="arm">
               <NumberInput id="arm" name="arm" unit="cm" decimals={1} />
             </Field>
+            <Field label="Grasa corporal" htmlFor="bodyFatPct" hint="Déjalo vacío para calcularlo.">
+              <NumberInput id="bodyFatPct" name="bodyFatPct" unit="%" decimals={1} {...bind("bodyFatPct")} />
+            </Field>
           </div>
+
+          {/* Skinfolds: in-person consultations. Closed <details> still submit their inputs. */}
+          <details className="group mt-4 rounded-ctl border border-border" open={foldsFilled > 0 || undefined}>
+            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-[13px] font-medium text-text">
+              <span>
+                Pliegues cutáneos <span className="font-normal text-text-3">· consulta presencial</span>
+              </span>
+              <span className="text-text-3 transition-transform group-open:rotate-90">›</span>
+            </summary>
+            <div className="grid grid-cols-2 gap-4 border-t border-border px-4 py-3.5 sm:grid-cols-4">
+              <Field label="Bicipital" htmlFor="skinfoldBiceps">
+                <NumberInput id="skinfoldBiceps" name="skinfoldBiceps" unit="mm" decimals={1} {...bind("biceps")} />
+              </Field>
+              <Field label="Tricipital" htmlFor="skinfoldTriceps">
+                <NumberInput id="skinfoldTriceps" name="skinfoldTriceps" unit="mm" decimals={1} {...bind("triceps")} />
+              </Field>
+              <Field label="Subescapular" htmlFor="skinfoldSubscapular">
+                <NumberInput id="skinfoldSubscapular" name="skinfoldSubscapular" unit="mm" decimals={1} {...bind("subscapular")} />
+              </Field>
+              <Field label="Suprailiaco" htmlFor="skinfoldSuprailiac">
+                <NumberInput id="skinfoldSuprailiac" name="skinfoldSuprailiac" unit="mm" decimals={1} {...bind("suprailiac")} />
+              </Field>
+            </div>
+          </details>
 
           {/* "Calculado" strip */}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-ctl bg-surface-2 px-4 py-2.5 text-[13px]">
@@ -92,7 +155,29 @@ export function ConsultationForm({
               GET <b className="font-mono tabular-nums text-text">{tee != null ? tee.toLocaleString("es-MX") : "—"}</b>
               <span className="ml-1 text-text-3">kcal</span>
             </span>
+            <span className="text-text-2">
+              % grasa{" "}
+              <b className={`font-mono tabular-nums ${bodyFatClass ? rangeText[bodyFatClass.range] : "text-text"}`}>
+                {bodyFat ? bodyFat.pct.toFixed(1) : "—"}
+              </b>
+              {bodyFat && bodyFatClass && (
+                <span className="ml-1 text-text-3">
+                  {bodyFatClass.label} · {BODY_FAT_METHOD_LABELS[bodyFat.method]}
+                </span>
+              )}
+            </span>
           </div>
+          {foldsFilled > 0 && foldsFilled < 4 && !n(m.bodyFatPct) && (
+            <p className="mt-2 text-[12px] text-text-3">
+              Faltan {4 - foldsFilled} pliegue{4 - foldsFilled > 1 ? "s" : ""} para calcular con Durnin-Womersley.
+            </p>
+          )}
+          {hasBasics && !bodyFat && foldsFilled === 0 && (
+            <p className="mt-2 text-[12px] text-text-3">
+              Para calcular el % de grasa: {navyNeeds} (método Navy), o los 4 pliegues.
+            </p>
+          )}
+          {bodyFat && <BodyFatReference pct={bodyFat.pct} age={age} gender={gender} className="mt-3" />}
         </Card>
 
         <Card className="p-5">

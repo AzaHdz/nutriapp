@@ -158,12 +158,19 @@ model Consultation {
   user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Anthropometrics
-  weight     Float // kg
-  height     Float // cm
-  waist      Float?
-  hip        Float?
-  arm        Float?
-  bodyFatPct Float? // %
+  weight              Float // kg
+  height              Float // cm
+  waist               Float?
+  hip                 Float?
+  arm                 Float?
+  bodyFatPct          Float? // %
+  bodyFatMethod       String? // "manual" | "skinfolds" | "navy", see lib/bodyFat.ts
+  neck                Float? // cm, for the Navy method (online consultations)
+  // Skinfolds in mm (in-person), Durnin-Womersley
+  skinfoldBiceps      Float?
+  skinfoldTriceps     Float?
+  skinfoldSubscapular Float?
+  skinfoldSuprailiac  Float?
 
   diagnosis    String? // clinical diagnosis written by the nutritionist
   results      String? // interpretation of measurements / labs
