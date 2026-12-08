@@ -1,6 +1,6 @@
 import { cn } from "./cn";
 
-const controlBase =
+export const controlBase =
   "w-full rounded-ctl border border-border-strong bg-surface px-3 py-2 text-sm text-text placeholder:text-text-3 transition-colors focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-60";
 
 export function Input({

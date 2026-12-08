@@ -33,3 +33,21 @@ export const GENDER_LABELS = {
   MALE: "masculino",
   OTHER: "otro",
 } as const;
+
+/** Keeps only what a number can hold: digits and, unless `decimals` is 0, a single
+ *  decimal point. A comma counts as the point (MX keyboards). "80kg" → "80",
+ *  "79,5 kg" → "79.5", "1.2.3" → "1.23". */
+export function sanitizeDecimal(raw: string, decimals?: number): string {
+  const s = raw.replace(/,/g, ".").replace(/[^\d.]/g, "");
+  if (decimals === 0) return s.replace(/\./g, "");
+  const dot = s.indexOf(".");
+  if (dot === -1) return s;
+  let frac = s.slice(dot + 1).replace(/\./g, "");
+  if (decimals !== undefined) frac = frac.slice(0, decimals);
+  return `${s.slice(0, dot)}.${frac}`;
+}
+
+/** Keeps only the characters people type in a phone: digits, spaces, + ( ) -. */
+export function sanitizePhone(raw: string): string {
+  return raw.replace(/[^\d\s+()-]/g, "");
+}

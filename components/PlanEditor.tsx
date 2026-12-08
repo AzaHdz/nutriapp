@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MealPlan } from "@/lib/ai/planSchema";
 import { MealPlan as PlanSchema } from "@/lib/ai/planSchema";
 import { summarizePlan } from "@/lib/plan";
+import { sanitizeDecimal } from "@/lib/format";
 import { saveFinalPlan } from "@/app/actions/consultations";
 import { Card } from "@/components/ui/Card";
 import { MacroBar } from "@/components/ui/MacroBar";
@@ -292,13 +293,16 @@ function NumberField({
       {label && <span className="text-xs font-medium text-text-2">{label}</span>}
       <span className="relative flex items-center">
         <input
-          type="number"
+          type="text"
           inputMode="decimal"
+          autoComplete="off"
           value={str}
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => {
-            setStr(e.target.value);
-            onChange(e.target.value.trim() === "" ? NaN : Number(e.target.value));
+            // Text + sanitizer instead of type="number", which lets letters through in Safari
+            const v = sanitizeDecimal(e.target.value);
+            setStr(v);
+            onChange(v === "" ? NaN : Number(v));
           }}
           className={`w-full rounded-ctl border bg-surface px-2.5 font-mono text-sm tabular-nums text-text focus:outline-none ${
             compact ? "py-1.5 text-[13px]" : "py-2"

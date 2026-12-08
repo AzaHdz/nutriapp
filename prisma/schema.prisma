@@ -23,6 +23,7 @@ model User {
   // The nutritionist's own fields
   licenseNumber        String? // professional license ("cédula"), shown on the PDF
   logoUrl              String?
+  whatsapp             String? // contact WhatsApp, E.164 without "+" (525512345678); shown on the PDF
   promptStyle          String? // style preferences for AI-generated plans
   createdAt            DateTime         @default(now())
   // Account administration (/admin panel)
@@ -164,7 +165,9 @@ model Consultation {
   arm        Float?
   bodyFatPct Float? // %
 
-  goals        String
+  diagnosis    String? // clinical diagnosis written by the nutritionist
+  results      String? // interpretation of measurements / labs
+  goals        String // "Objetivos" in the UI
   restrictions String // allergies, medical conditions, preferences
 
   // Audio (Phase 2)

@@ -5,7 +5,8 @@ import { createConsultation } from "@/app/actions/consultations";
 import { bmi, bmrMifflin, ACTIVITY_FACTORS, classifyBmi } from "@/lib/calculations";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
-import { Input, Textarea } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/Input";
+import { NumberInput } from "@/components/ui/NumberInput";
 import { Button } from "@/components/ui/Button";
 import type { Gender } from "@prisma/client";
 
@@ -57,23 +58,23 @@ export function ConsultationForm({
             <span className="text-[11.5px] text-text-3">Los cálculos se actualizan al escribir</span>
           </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <Field label="Peso (kg) *" htmlFor="weight">
-              <Input id="weight" name="weight" type="number" step="0.1" min="1" required value={weight} onChange={(e) => setWeight(e.target.value)} />
+            <Field label="Peso *" htmlFor="weight">
+              <NumberInput id="weight" name="weight" unit="kg" decimals={1} required value={weight} onValueChange={setWeight} placeholder="79.5" />
             </Field>
-            <Field label="Altura (cm) *" htmlFor="height">
-              <Input id="height" name="height" type="number" step="0.5" min="1" required value={height} onChange={(e) => setHeight(e.target.value)} />
+            <Field label="Altura *" htmlFor="height">
+              <NumberInput id="height" name="height" unit="cm" decimals={1} required value={height} onValueChange={setHeight} placeholder="175" />
             </Field>
-            <Field label="% grasa" htmlFor="bodyFatPct">
-              <Input id="bodyFatPct" name="bodyFatPct" type="number" step="0.1" />
+            <Field label="Grasa corporal" htmlFor="bodyFatPct">
+              <NumberInput id="bodyFatPct" name="bodyFatPct" unit="%" decimals={1} />
             </Field>
-            <Field label="Cintura (cm)" htmlFor="waist">
-              <Input id="waist" name="waist" type="number" step="0.5" />
+            <Field label="Cintura" htmlFor="waist">
+              <NumberInput id="waist" name="waist" unit="cm" decimals={1} />
             </Field>
-            <Field label="Cadera (cm)" htmlFor="hip">
-              <Input id="hip" name="hip" type="number" step="0.5" />
+            <Field label="Cadera" htmlFor="hip">
+              <NumberInput id="hip" name="hip" unit="cm" decimals={1} />
             </Field>
-            <Field label="Brazo (cm)" htmlFor="arm">
-              <Input id="arm" name="arm" type="number" step="0.5" />
+            <Field label="Brazo" htmlFor="arm">
+              <NumberInput id="arm" name="arm" unit="cm" decimals={1} />
             </Field>
           </div>
 
@@ -95,16 +96,37 @@ export function ConsultationForm({
         </Card>
 
         <Card className="p-5">
-          <div className="mb-3.5 font-display text-[15px] font-bold text-text">Objetivo y notas</div>
-          <Field label="Objetivo del plan *" htmlFor="goals">
-            <Textarea
-              id="goals"
-              name="goals"
-              rows={2}
-              required
-              placeholder="Ej. pérdida de grasa gradual, mejorar energía"
-            />
-          </Field>
+          <div className="mb-3.5 font-display text-[15px] font-bold text-text">Diagnóstico y objetivos</div>
+          <div className="flex flex-col gap-4">
+            <Field label="Diagnóstico" htmlFor="diagnosis">
+              <Textarea
+                id="diagnosis"
+                name="diagnosis"
+                rows={2}
+                maxLength={2000}
+                placeholder="Ej. sobrepeso grado I, resistencia a la insulina"
+              />
+            </Field>
+            <Field label="Resultados" htmlFor="results" hint="Interpretación de las mediciones o laboratorios.">
+              <Textarea
+                id="results"
+                name="results"
+                rows={2}
+                maxLength={2000}
+                placeholder="Ej. bajó 1.5 kg y 2 cm de cintura desde la consulta anterior"
+              />
+            </Field>
+            <Field label="Objetivos *" htmlFor="goals">
+              <Textarea
+                id="goals"
+                name="goals"
+                rows={2}
+                required
+                maxLength={2000}
+                placeholder="Ej. pérdida de grasa gradual, mejorar energía"
+              />
+            </Field>
+          </div>
         </Card>
       </div>
 

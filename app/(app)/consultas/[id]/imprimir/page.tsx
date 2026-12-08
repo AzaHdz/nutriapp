@@ -5,6 +5,7 @@ import { ageInYears } from "@/lib/calculations";
 import { MealPlan } from "@/lib/ai/planSchema";
 import { PrintButton } from "@/components/PrintButton";
 import { BRAND } from "@/lib/brand";
+import { formatMxPhone } from "@/lib/whatsapp/link";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -66,6 +67,9 @@ export default async function PrintPlanPage({
             {n.licenseNumber ? ` · Cédula profesional ${n.licenseNumber}` : ""}
           </div>
           <div className="text-[12.5px] text-text-3">{n.email}</div>
+          {n.whatsapp && (
+            <div className="text-[12.5px] text-text-3">WhatsApp {formatMxPhone(n.whatsapp)}</div>
+          )}
         </div>
       </header>
 

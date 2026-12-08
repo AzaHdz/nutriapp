@@ -5,16 +5,19 @@ import { updateProfile } from "@/app/actions/profile";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
 import { Input, Textarea } from "@/components/ui/Input";
+import { NumberInput, PhoneInput } from "@/components/ui/NumberInput";
 import { Button } from "@/components/ui/Button";
 
 export function SettingsForm({
   name,
   licenseNumber,
+  whatsapp,
   logoUrl,
   promptStyle,
 }: {
   name: string;
   licenseNumber: string;
+  whatsapp: string;
   logoUrl: string;
   promptStyle: string;
 }) {
@@ -45,7 +48,11 @@ export function SettingsForm({
         </Field>
 
         <Field label="Cédula profesional" htmlFor="licenseNumber" hint="Aparece bajo tu nombre en el plan impreso.">
-          <Input id="licenseNumber" name="licenseNumber" defaultValue={licenseNumber} placeholder="12345678" />
+          <NumberInput id="licenseNumber" name="licenseNumber" decimals={0} maxLength={10} defaultValue={licenseNumber} placeholder="12345678" />
+        </Field>
+
+        <Field label="WhatsApp de contacto" htmlFor="whatsapp" hint="Aparece en el encabezado del PDF para que tus pacientes te escriban.">
+          <PhoneInput id="whatsapp" name="whatsapp" defaultValue={whatsapp} placeholder="33 1234 5678" />
         </Field>
 
         <Field label="Logo (URL)" htmlFor="logoUrl" hint="Pega el enlace de una imagen; se muestra en el membrete del PDF.">

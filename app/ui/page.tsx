@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Stat } from "@/components/ui/Stat";
 import { Field } from "@/components/ui/Field";
 import { Input, Textarea, Select } from "@/components/ui/Input";
+import { NumberInput } from "@/components/ui/NumberInput";
 import { BRAND } from "@/lib/brand";
 
 export const metadata = { title: `${BRAND.name} — Kitchen sink UI` };
@@ -99,8 +100,8 @@ export default function UIPage() {
             <Field label="Email" htmlFor="ks-email" hint="Opcional, para enviar el plan.">
               <Input id="ks-email" type="email" placeholder="tu@correo.com" />
             </Field>
-            <Field label="Peso (kg)" htmlFor="ks-weight" error="Ingresa un número mayor a 0.">
-              <Input id="ks-weight" type="number" defaultValue={-1} />
+            <Field label="Peso" htmlFor="ks-weight" error="El peso debe estar entre 1 y 400 kg">
+              <NumberInput id="ks-weight" unit="kg" decimals={1} defaultValue="0" />
             </Field>
             <Field label="Notas" htmlFor="ks-notes" className="sm:col-span-2">
               <Textarea id="ks-notes" rows={3} placeholder="Observaciones de la consulta…" />

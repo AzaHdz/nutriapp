@@ -4,10 +4,16 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { normalizeMxPhone } from "@/lib/whatsapp/link";
 
 const ProfileInput = z.object({
   name: z.string().min(2, "El nombre es demasiado corto"),
-  licenseNumber: z.string().max(30).optional().or(z.literal("")),
+  licenseNumber: z
+    .string()
+    .trim()
+    .regex(/^\d{0,10}$/, "La cédula profesional lleva solo números (hasta 10)")
+    .optional(),
+  whatsapp: z.string().trim().max(30).optional(),
   logoUrl: z.string().url("La URL del logo no es válida").optional().or(z.literal("")),
   promptStyle: z.string().max(1500, "Máximo 1500 caracteres").optional().or(z.literal("")),
 });
@@ -22,11 +28,18 @@ export async function updateProfile(formData: FormData) {
   }
   const d = parsed.data;
 
+  // Stored as E.164 so the PDF can format it the same way every time
+  const whatsapp = d.whatsapp ? normalizeMxPhone(d.whatsapp) : null;
+  if (d.whatsapp && !whatsapp) {
+    return { ok: false, error: "Número de WhatsApp no válido: escribe los 10 dígitos, p. ej. 33 1234 5678" };
+  }
+
   await prisma.user.update({
     where: { id: userId },
     data: {
       name: d.name,
       licenseNumber: d.licenseNumber || null,
+      whatsapp,
       logoUrl: d.logoUrl || null,
       promptStyle: d.promptStyle?.trim() || null,
     },
