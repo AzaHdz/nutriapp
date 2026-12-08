@@ -46,12 +46,54 @@ export function bmrMifflin(params: {
   return base - 78;
 }
 
+/** Basal metabolic rate, Harris-Benedict revised by Roza & Shizgal (1984).
+ *  Weight in kg, height in cm. OTHER uses the average of both formulas. */
+export function bmrHarrisBenedict(params: {
+  weightKg: number;
+  heightCm: number;
+  age: number;
+  gender: Gender;
+}): number {
+  const { weightKg: w, heightCm: h, age: a, gender } = params;
+  const male = 88.362 + 13.397 * w + 4.799 * h - 5.677 * a;
+  const female = 447.593 + 9.247 * w + 3.098 * h - 4.33 * a;
+  if (gender === "MALE") return male;
+  if (gender === "FEMALE") return female;
+  return (male + female) / 2;
+}
+
+export type BmrFormula = "mifflin" | "harris";
+
+export const BMR_FORMULA_LABELS: Record<BmrFormula, string> = {
+  mifflin: "Mifflin-St Jeor",
+  harris: "Harris-Benedict",
+};
+
+/** BMR with the formula the nutritionist picked. */
+export function bmr(
+  formula: BmrFormula,
+  params: { weightKg: number; heightCm: number; age: number; gender: Gender }
+): number {
+  return formula === "harris" ? bmrHarrisBenedict(params) : bmrMifflin(params);
+}
+
 export const ACTIVITY_FACTORS = {
   sedentary: 1.2,
   light: 1.375,
   moderate: 1.55,
   intense: 1.725,
+  veryIntense: 1.9,
 } as const;
+
+export type ActivityLevel = keyof typeof ACTIVITY_FACTORS;
+
+export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
+  sedentary: "Sedentaria",
+  light: "Ligera (1–3 días/sem)",
+  moderate: "Moderada (3–5 días/sem)",
+  intense: "Intensa (6–7 días/sem)",
+  veryIntense: "Muy intensa (doble sesión o trabajo físico)",
+};
 
 /**
  * Checks the AI's proposed target kcal against the plausible range

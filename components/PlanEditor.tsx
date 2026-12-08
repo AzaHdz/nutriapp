@@ -5,11 +5,15 @@ import type { MealPlan } from "@/lib/ai/planSchema";
 import { MealPlan as PlanSchema } from "@/lib/ai/planSchema";
 import { summarizePlan } from "@/lib/plan";
 import { sanitizeDecimal } from "@/lib/format";
+import { MACROS, MACRO_LABELS, gramsToPct, pctToGrams, type Macro, type MacroSplit } from "@/lib/macros";
+import { Segmented } from "@/components/ui/Segmented";
 import { saveFinalPlan } from "@/app/actions/consultations";
 import { Card } from "@/components/ui/Card";
 import { MacroBar } from "@/components/ui/MacroBar";
 import { Textarea } from "@/components/ui/Input";
 import { PlanEditorJson } from "@/components/ConsultationActions";
+
+const GRAM_KEY = { protein: "protein_g", carbs: "carbs_g", fat: "fat_g" } as const;
 
 type SaveStatus = "idle" | "saving" | "saved" | "invalid" | "error";
 
@@ -96,6 +100,46 @@ export function PlanEditor({
 
   const r = summarizePlan(numeric(plan));
 
+  // Macros in grams or %. The plan stores grams; in % mode the % she typed are
+  // kept here, so changing the kcal rescales the grams and keeps the split.
+  const [macroMode, setMacroMode] = useState<"g" | "pct">("g");
+  const [pctDraft, setPctDraft] = useState<MacroSplit | null>(null);
+
+  function switchMacroMode(next: "g" | "pct") {
+    if (next === macroMode) return;
+    const kcal = Number.isFinite(plan.dailyKcalTarget) ? plan.dailyKcalTarget : 0;
+    setPctDraft(
+      next === "pct"
+        ? {
+            protein: gramsToPct(kcal, plan.macros.protein_g || 0, "protein"),
+            carbs: gramsToPct(kcal, plan.macros.carbs_g || 0, "carbs"),
+            fat: gramsToPct(kcal, plan.macros.fat_g || 0, "fat"),
+          }
+        : null
+    );
+    setMacroMode(next);
+  }
+
+  function setKcal(v: number) {
+    edit((p) => {
+      p.dailyKcalTarget = v;
+      if (macroMode === "pct" && pctDraft && Number.isFinite(v)) {
+        for (const m of MACROS) p.macros[GRAM_KEY[m]] = pctToGrams(v, pctDraft[m], m);
+      }
+    });
+  }
+
+  function setMacro(m: Macro, v: number) {
+    if (macroMode === "g") {
+      edit((p) => { p.macros[GRAM_KEY[m]] = v; });
+      return;
+    }
+    setPctDraft((d) => ({ ...(d as MacroSplit), [m]: v }));
+    edit((p) => {
+      p.macros[GRAM_KEY[m]] = Number.isFinite(v) ? pctToGrams(p.dailyKcalTarget, v, m) : NaN;
+    });
+  }
+
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
       {/* Editable column */}
@@ -104,13 +148,52 @@ export function PlanEditor({
 
         {/* Day settings */}
         <Card className="p-5">
-          <div className="mb-3.5 font-display text-[15px] font-bold text-text">Ajustes del día</div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <NumberField label="Kcal objetivo" value={plan.dailyKcalTarget} onChange={(v) => edit((p) => { p.dailyKcalTarget = v; })} />
-            <NumberField label="Proteínas (g)" value={plan.macros.protein_g} onChange={(v) => edit((p) => { p.macros.protein_g = v; })} />
-            <NumberField label="Carbohidratos (g)" value={plan.macros.carbs_g} onChange={(v) => edit((p) => { p.macros.carbs_g = v; })} />
-            <NumberField label="Grasas (g)" value={plan.macros.fat_g} onChange={(v) => edit((p) => { p.macros.fat_g = v; })} />
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+            <span className="font-display text-[15px] font-bold text-text">Ajustes del día</span>
+            <Segmented
+              label="Capturar macros en"
+              value={macroMode}
+              onChange={switchMacroMode}
+              options={[
+                { value: "g", label: "Gramos" },
+                { value: "pct", label: "%" },
+              ]}
+            />
           </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <NumberField label="Kcal objetivo" value={plan.dailyKcalTarget} onChange={setKcal} suffix="kcal" />
+            {MACROS.map((m) => {
+              const grams = plan.macros[GRAM_KEY[m]];
+              const kcal = Number.isFinite(plan.dailyKcalTarget) ? plan.dailyKcalTarget : 0;
+              return macroMode === "g" ? (
+                <NumberField
+                  key={`${m}-g`}
+                  label={MACRO_LABELS[m]}
+                  value={grams}
+                  onChange={(v) => setMacro(m, v)}
+                  suffix="g"
+                  hint={Number.isFinite(grams) ? `${gramsToPct(kcal, grams, m)}%` : undefined}
+                />
+              ) : (
+                <NumberField
+                  key={`${m}-pct`}
+                  label={MACRO_LABELS[m]}
+                  value={pctDraft?.[m] ?? 0}
+                  onChange={(v) => setMacro(m, v)}
+                  suffix="%"
+                  hint={Number.isFinite(grams) ? `${grams} g` : undefined}
+                />
+              );
+            })}
+          </div>
+          {macroMode === "pct" && pctDraft && (() => {
+            const sum = Math.round((pctDraft.protein + pctDraft.carbs + pctDraft.fat || 0) * 10) / 10;
+            return (
+              <p className={`mt-2 text-[12px] tabular-nums ${Math.abs(sum - 100) > 1 ? "text-danger" : "text-text-3"}`}>
+                Suma: {sum}%{Math.abs(sum - 100) > 1 ? " · debe sumar 100%" : ""}
+              </p>
+            );
+          })()}
         </Card>
 
         {/* Meals */}
@@ -269,12 +352,14 @@ function NumberField({
   onChange,
   suffix,
   compact,
+  hint,
 }: {
   label?: string;
   value: number;
   onChange: (v: number) => void;
   suffix?: string;
   compact?: boolean;
+  hint?: string;
 }) {
   const [str, setStr] = useState(Number.isFinite(value) ? String(value) : "");
   const invalid = str.trim() === "" || Number.isNaN(Number(str));
@@ -310,6 +395,7 @@ function NumberField({
         />
         {suffix && <span className="pointer-events-none absolute right-2.5 text-[11px] text-text-3">{suffix}</span>}
       </span>
+      {hint && <span className="text-[11.5px] tabular-nums text-text-3">{hint}</span>}
     </label>
   );
 }

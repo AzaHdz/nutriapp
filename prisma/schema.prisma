@@ -177,6 +177,7 @@ model Consultation {
   // AI
   generatedPlan   Json? // raw model output (audit)
   finalPlan       Json? // version edited by the nutritionist
+  planSettings    Json? // pre-step choices (formula, activity, kcal, meals, macro %), see lib/planSettings.ts
   promptVersion   String? // which prompt version generated the plan
   aiModel         String? // model that generated the plan (audit)
   inputTokens     Int?

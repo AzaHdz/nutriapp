@@ -6,7 +6,7 @@ import {
   SYSTEM_PROMPT_PLAN,
   fewShotMessages,
   buildUserMessage,
-} from "@/lib/ai/prompts/plan-v3";
+} from "@/lib/ai/prompts/plan-v4";
 import type { PlanInput, PlanOptions, PlanResult } from "@/lib/ai/types";
 
 const MODEL = process.env.OPENAI_MODEL ?? "gpt-4o-mini";

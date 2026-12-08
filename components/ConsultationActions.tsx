@@ -2,55 +2,12 @@
 
 import { useState, useTransition } from "react";
 import {
-  generatePlanAction,
   saveFinalPlan,
   approveConsultation,
 } from "@/app/actions/consultations";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
-
-export function GeneratePlanButton({
-  consultationId,
-  hasPlan,
-}: {
-  consultationId: string;
-  hasPlan: boolean;
-}) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  return (
-    <div className="flex flex-col gap-2">
-      <Button
-        disabled={pending}
-        onClick={() => {
-          setError(null);
-          startTransition(async () => {
-            try {
-              const r = await generatePlanAction(consultationId);
-              if (!r.ok) setError(r.error);
-            } catch (e) {
-              setError(e instanceof Error ? e.message : "Error al generar el plan");
-            }
-          });
-        }}
-      >
-        {pending
-          ? "Generando plan…"
-          : hasPlan
-            ? "Regenerar plan con IA"
-            : "Generar plan con IA"}
-      </Button>
-      {pending && (
-        <p className="text-xs text-text-3">
-          Esto puede tomar alrededor de un minuto. El plan es un borrador: revísalo antes de aprobar.
-        </p>
-      )}
-      {error && <p className="text-sm text-danger">{error}</p>}
-    </div>
-  );
-}
 
 export function PlanEditorJson({
   consultationId,

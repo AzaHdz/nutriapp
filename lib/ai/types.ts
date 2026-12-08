@@ -16,6 +16,14 @@ export type PlanInput = {
   results?: string;
   goals: string;
   restrictions: string;
+  // Energy fixed by the nutritionist in the pre-step; the model must not change it
+  target: {
+    dailyKcalTarget: number;
+    mealsCount: number;
+    macros: { protein_g: number; carbs_g: number; fat_g: number };
+    // Meal names in order with the kcal each one should carry (sum = dailyKcalTarget)
+    meals: { name: string; kcal: number }[];
+  };
 };
 
 export type PlanOptions = {

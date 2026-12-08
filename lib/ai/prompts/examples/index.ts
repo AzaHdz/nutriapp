@@ -1,5 +1,17 @@
 import { MealPlan } from "@/lib/ai/planSchema";
 import type { PlanInput } from "@/lib/ai/types";
+
+/** Per-meal kcal of a real plan (average of its options), so the example's
+ *  target.meals matches what the example plan actually delivers. */
+function mealsOf(plan: MealPlan) {
+  return plan.meals.map((m) => ({
+    name: m.name,
+    kcal: Math.round(m.options.reduce((s, o) => s + o.approxKcal, 0) / m.options.length),
+  }));
+}
+
+const fatLossStart = MealPlan.parse(fatLossStartPlan);
+const strengthRecomposition = MealPlan.parse(strengthRecompositionPlan);
 import fatLossStartPlan from "./plan-fat-loss-start.json";
 import strengthRecompositionPlan from "./plan-strength-recomposition.json";
 
@@ -20,8 +32,14 @@ export const EXAMPLES: PlanExample[] = [
       goals:
         "Pérdida de grasa corporal conservando masa muscular. Por indicación médica solo puede hacer ejercicio aeróbico por ahora.",
       restrictions: "Sin restricciones declaradas",
+      target: {
+        dailyKcalTarget: 2500,
+        mealsCount: 5,
+        macros: { protein_g: 187, carbs_g: 281, fat_g: 69 },
+        meals: mealsOf(fatLossStart),
+      },
     },
-    plan: MealPlan.parse(fatLossStartPlan),
+    plan: fatLossStart,
   },
   {
     // Fictional patient representative of the original plan (strength, recomposition)
@@ -34,7 +52,14 @@ export const EXAMPLES: PlanExample[] = [
       goals:
         "Recomposición corporal: ganar masa muscular manteniendo el porcentaje de grasa. Entrena fuerza 5 veces por semana, rutina vespertina.",
       restrictions: "Sin restricciones declaradas",
+      target: {
+        dailyKcalTarget: 2750,
+        mealsCount: 5,
+        macros: { protein_g: 206, carbs_g: 275, fat_g: 92 },
+        // Training plan: the nutritionist moved a snack to after the workout
+        meals: mealsOf(strengthRecomposition),
+      },
     },
-    plan: MealPlan.parse(strengthRecompositionPlan),
+    plan: strengthRecomposition,
   },
 ];
