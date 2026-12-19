@@ -25,6 +25,9 @@ model User {
   logoUrl              String?
   whatsapp             String? // contact WhatsApp, E.164 without "+" (525512345678); shown on the PDF
   promptStyle          String? // style preferences for AI-generated plans
+  // Default formulas (see lib/formulas.ts); null = mifflin / siri
+  defaultBmrFormula    String?
+  defaultFatEquation   String?
   createdAt            DateTime         @default(now())
   // Account administration (/admin panel)
   role                 Role             @default(NUTRITIONIST)
@@ -165,6 +168,7 @@ model Consultation {
   arm                 Float?
   bodyFatPct          Float? // %
   bodyFatMethod       String? // "manual" | "skinfolds" | "navy", see lib/bodyFat.ts
+  fatEquation         String? // "siri" | "brozek" when bodyFatMethod = skinfolds; null before 2026-12 = siri
   neck                Float? // cm, for the Navy method (online consultations)
   // Skinfolds in mm (in-person), Durnin-Womersley
   skinfoldBiceps      Float?

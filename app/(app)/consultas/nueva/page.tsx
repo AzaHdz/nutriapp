@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { buttonVariants } from "@/components/ui/Button";
 import { ConsultationForm } from "@/components/ConsultationForm";
+import { formulaDefaults } from "@/lib/formulas";
 import { BRAND } from "@/lib/brand";
 
 export default async function NewConsultationPage({
@@ -34,6 +35,10 @@ export default async function NewConsultationPage({
     include: { consultations: { orderBy: { createdAt: "desc" }, take: 1 } },
   });
   if (!patient) notFound();
+  const formulaUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { defaultBmrFormula: true, defaultFatEquation: true },
+  });
 
   const previous = patient.consultations[0];
   const number = patient.consultations.length + 1;
@@ -90,6 +95,7 @@ export default async function NewConsultationPage({
           patientId={patient.id}
           age={ageInYears(patient.birthDate)}
           gender={patient.gender}
+          defaults={formulaDefaults(formulaUser)}
         />
       )}
     </div>

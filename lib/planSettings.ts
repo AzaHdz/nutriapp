@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ACTIVITY_FACTORS, type ActivityLevel } from "@/lib/calculations";
 import { DEFAULT_MACRO_PCT } from "@/lib/macros";
+import { BMR_FORMULAS, DEFAULT_BMR_FORMULA } from "@/lib/formulas";
 
 /** What the nutritionist picks before generating a plan (the "paso previo").
  *  Validated on the client for feedback and again on the server. Stored in
@@ -11,7 +12,7 @@ const pct = (label: string) =>
 
 export const PlanSettings = z
   .object({
-    formula: z.enum(["mifflin", "harris"]),
+    formula: z.enum(BMR_FORMULAS),
     activity: z.enum(Object.keys(ACTIVITY_FACTORS) as [ActivityLevel, ...ActivityLevel[]]),
     kcalTarget: z
       .number()
@@ -37,7 +38,7 @@ export const PlanSettings = z
 export type PlanSettings = z.infer<typeof PlanSettings>;
 
 export const DEFAULT_PLAN_SETTINGS: Omit<PlanSettings, "kcalTarget"> = {
-  formula: "mifflin",
+  formula: DEFAULT_BMR_FORMULA,
   activity: "sedentary",
   mealsCount: 5,
   macroPct: DEFAULT_MACRO_PCT,

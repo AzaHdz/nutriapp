@@ -1,7 +1,16 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { ageInYears } from "@/lib/calculations";
+import { ACTIVITY_FACTORS, ACTIVITY_LABELS, ageInYears } from "@/lib/calculations";
+import { PlanSettings } from "@/lib/planSettings";
+import {
+  BMR_FORMULA_INFO,
+  BODY_FAT_REFERENCE_INFO,
+  DENSITY_INFO,
+  FAT_EQUATION_INFO,
+  NAVY_INFO,
+  isFatEquation,
+} from "@/lib/formulas";
 import { MealPlan } from "@/lib/ai/planSchema";
 import { PrintButton } from "@/components/PrintButton";
 import { BRAND } from "@/lib/brand";
@@ -39,6 +48,25 @@ export default async function PrintPlanPage({
 
   const plan = MealPlan.parse(consultation.finalPlan);
   const n = consultation.user;
+
+  // One discreet line saying which formulas produced the numbers
+  const settings = PlanSettings.safeParse(consultation.planSettings);
+  const methods: string[] = [];
+  if (settings.success) {
+    const s = settings.data;
+    methods.push(
+      `gasto basal ${BMR_FORMULA_INFO[s.formula].name} (${BMR_FORMULA_INFO[s.formula].citation}) × actividad ${ACTIVITY_LABELS[s.activity].toLowerCase()} ${ACTIVITY_FACTORS[s.activity]}`
+    );
+  }
+  // Only calculated body fat is cited (a typed value, or one saved before methods
+  // were recorded, has no formula to name)
+  if (consultation.bodyFatPct != null && consultation.bodyFatMethod === "skinfolds") {
+    const eq = FAT_EQUATION_INFO[isFatEquation(consultation.fatEquation) ? consultation.fatEquation : "siri"];
+    methods.push(`% de grasa ${DENSITY_INFO.name} (${DENSITY_INFO.citation}) + ${eq.name} (${eq.citation})`);
+  } else if (consultation.bodyFatPct != null && consultation.bodyFatMethod === "navy") {
+    methods.push(`% de grasa ${NAVY_INFO.name} (${NAVY_INFO.citation})`);
+  }
+  if (methods.length > (settings.success ? 1 : 0)) methods.push(`rangos de grasa ${BODY_FAT_REFERENCE_INFO.citation}`);
   const avoid =
     consultation.restrictions && consultation.restrictions !== "Sin restricciones declaradas"
       ? consultation.restrictions
@@ -137,8 +165,14 @@ export default async function PrintPlanPage({
         </div>
       )}
 
+      {methods.length > 0 && (
+        <p className="mt-8 text-[10.5px] text-text-3">
+          <b className="font-semibold">Cálculos:</b> {methods.join(" · ")}.
+        </p>
+      )}
+
       {/* Footer */}
-      <footer className="mt-10 flex items-end justify-between gap-6">
+      <footer className={`${methods.length > 0 ? "mt-6" : "mt-10"} flex items-end justify-between gap-6`}>
         <p className="max-w-md text-[11px] text-text-3">
           Plan revisado y aprobado por {n.name ?? "el nutriólogo tratante"}
           {n.licenseNumber ? ` (cédula ${n.licenseNumber})` : ""} el{" "}

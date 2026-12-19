@@ -4,6 +4,8 @@ import { TIER_LIMITS, consultationsUsedThisMonth } from "@/lib/limits";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { SettingsForm } from "@/components/SettingsForm";
+import { FormulaSettingsForm } from "@/components/FormulaSettingsForm";
+import { formulaDefaults } from "@/lib/formulas";
 import { BRAND } from "@/lib/brand";
 import { formatMxPhone } from "@/lib/whatsapp/link";
 
@@ -13,7 +15,15 @@ export default async function SettingsPage() {
   const [user, usedThisMonth] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
-      select: { name: true, licenseNumber: true, whatsapp: true, logoUrl: true, promptStyle: true },
+      select: {
+        name: true,
+        licenseNumber: true,
+        whatsapp: true,
+        logoUrl: true,
+        promptStyle: true,
+        defaultBmrFormula: true,
+        defaultFatEquation: true,
+      },
     }),
     consultationsUsedThisMonth(userId),
   ]);
@@ -36,6 +46,8 @@ export default async function SettingsPage() {
         logoUrl={user?.logoUrl ?? ""}
         promptStyle={user?.promptStyle ?? ""}
       />
+
+      <FormulaSettingsForm defaults={formulaDefaults(user)} />
 
       <Card className="p-4.5">
         <div className="mb-2 flex items-center justify-between">
