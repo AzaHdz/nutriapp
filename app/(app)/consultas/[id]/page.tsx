@@ -13,7 +13,9 @@ import { Badge } from "@/components/ui/Badge";
 import { ApproveButton } from "@/components/ConsultationActions";
 import { PlanSetup } from "@/components/PlanSetup";
 import { BodyFatReference } from "@/components/BodyFatReference";
-import { BODY_FAT_METHOD_LABELS, type BodyFatMethod } from "@/lib/bodyFat";
+import { BODY_FAT_METHOD_LABELS, durninWomersleyDensity, type BodyFatMethod } from "@/lib/bodyFat";
+import { FormulaInfo } from "@/components/FormulaInfo";
+import { bodyFatMethodLabel, explainBodyFat, formulaDefaults, isFatEquation } from "@/lib/formulas";
 import { PlanSettings } from "@/lib/planSettings";
 
 export default async function ConsultationPage({
@@ -26,9 +28,10 @@ export default async function ConsultationPage({
 
   const consultation = await prisma.consultation.findFirst({
     where: { id, userId },
-    include: { patient: true },
+    include: { patient: true, user: { select: { defaultBmrFormula: true, defaultFatEquation: true } } },
   });
   if (!consultation) notFound();
+  const defaults = formulaDefaults(consultation.user);
 
   const plan = consultation.finalPlan ? MealPlan.parse(consultation.finalPlan) : null;
   // Consultations from before the pre-step have no settings; the form starts from defaults
@@ -45,10 +48,13 @@ export default async function ConsultationPage({
     ["Grasa", consultation.bodyFatPct, "%"],
   ];
   const age = ageInYears(consultation.patient.birthDate);
-  const bodyFatMethod =
+  const method =
     consultation.bodyFatMethod && consultation.bodyFatMethod in BODY_FAT_METHOD_LABELS
-      ? BODY_FAT_METHOD_LABELS[consultation.bodyFatMethod as BodyFatMethod]
+      ? (consultation.bodyFatMethod as BodyFatMethod)
       : null;
+  // Skinfold results saved before the choice existed were Siri
+  const fatEquation = isFatEquation(consultation.fatEquation) ? consultation.fatEquation : "siri";
+  const bodyFatMethod = method ? bodyFatMethodLabel(method, fatEquation) : null;
   const skinfolds: [string, number | null][] = [
     ["Bicipital", consultation.skinfoldBiceps],
     ["Tricipital", consultation.skinfoldTriceps],
@@ -56,6 +62,32 @@ export default async function ConsultationPage({
     ["Suprailiaco", consultation.skinfoldSuprailiac],
   ];
   const hasSkinfolds = skinfolds.some(([, v]) => v != null);
+  const skinfoldValues = {
+    biceps: consultation.skinfoldBiceps,
+    triceps: consultation.skinfoldTriceps,
+    subscapular: consultation.skinfoldSubscapular,
+    suprailiac: consultation.skinfoldSuprailiac,
+  };
+  const bodyFatExplanation =
+    method && consultation.bodyFatPct != null
+      ? explainBodyFat({
+          method,
+          pct: consultation.bodyFatPct,
+          fatEquation,
+          density:
+            method === "skinfolds"
+              ? durninWomersleyDensity({ gender: consultation.patient.gender, age, ...skinfoldValues })
+              : null,
+          skinfoldSum:
+            method === "skinfolds"
+              ? skinfolds.reduce((sum, [, v]) => sum + (v ?? 0), 0)
+              : null,
+          neckCm: consultation.neck,
+          waistCm: consultation.waist,
+          hipCm: consultation.hip,
+          heightCm: consultation.height,
+        })
+      : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -101,9 +133,12 @@ export default async function ConsultationPage({
         )}
         {consultation.bodyFatPct != null && (
           <div className="mt-4 border-t border-border pt-4">
-            <p className="mb-2 text-xs text-text-3">
-              % grasa {consultation.bodyFatPct.toFixed(1)}%{bodyFatMethod ? ` · ${bodyFatMethod}` : ""} contra la
-              referencia de su edad
+            <p className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-text-3">
+              <span>
+                % grasa {consultation.bodyFatPct.toFixed(1)}%{bodyFatMethod ? ` · ${bodyFatMethod}` : ""} contra la
+                referencia de su edad
+              </span>
+              {bodyFatExplanation && <FormulaInfo {...bodyFatExplanation} />}
             </p>
             <BodyFatReference pct={consultation.bodyFatPct} age={age} gender={consultation.patient.gender} />
           </div>
@@ -132,6 +167,7 @@ export default async function ConsultationPage({
         consultationId={consultation.id}
         hasPlan={Boolean(plan)}
         saved={savedSettings}
+        defaultFormula={defaults.bmrFormula}
         patient={{
           weightKg: consultation.weight,
           heightCm: consultation.height,

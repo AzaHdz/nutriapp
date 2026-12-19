@@ -11,6 +11,7 @@ import { ageInYears, validatePlan } from "@/lib/calculations";
 import { BRAND } from "@/lib/brand";
 import { PlanSettings } from "@/lib/planSettings";
 import { resolveBodyFat } from "@/lib/bodyFat";
+import { DEFAULT_FAT_EQUATION, FAT_EQUATIONS } from "@/lib/formulas";
 import { defaultMealNames, mealKcalTargets, splitToGrams } from "@/lib/macros";
 import {
   TIER_LIMITS,
@@ -53,6 +54,7 @@ const ConsultationInput = z.object({
   skinfoldTriceps: optionalMeasure("El pliegue tricipital", "mm", 2, 80),
   skinfoldSubscapular: optionalMeasure("El pliegue subescapular", "mm", 2, 80),
   skinfoldSuprailiac: optionalMeasure("El pliegue suprailiaco", "mm", 2, 80),
+  fatEquation: z.enum(FAT_EQUATIONS).optional().catch(DEFAULT_FAT_EQUATION),
   diagnosis: optionalText,
   results: optionalText,
   goals: z.string().trim().min(3, "Describe los objetivos").max(2000, "Máximo 2000 caracteres"),
@@ -108,6 +110,7 @@ export async function createConsultation(formData: FormData) {
       subscapular: d.skinfoldSubscapular,
       suprailiac: d.skinfoldSuprailiac,
     },
+    fatEquation: d.fatEquation ?? DEFAULT_FAT_EQUATION,
   });
 
   const consultation = await prisma.consultation.create({
@@ -126,6 +129,7 @@ export async function createConsultation(formData: FormData) {
       skinfoldSuprailiac: d.skinfoldSuprailiac ?? null,
       bodyFatPct: bodyFat?.pct ?? null,
       bodyFatMethod: bodyFat?.method ?? null,
+      fatEquation: bodyFat?.method === "skinfolds" ? (bodyFat.fatEquation ?? null) : null,
       diagnosis: d.diagnosis?.trim() || null,
       results: d.results?.trim() || null,
       goals: d.goals,

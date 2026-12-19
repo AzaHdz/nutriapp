@@ -6,11 +6,12 @@ import { generatePlanAction } from "@/app/actions/consultations";
 import {
   ACTIVITY_FACTORS,
   ACTIVITY_LABELS,
-  BMR_FORMULA_LABELS,
   bmr,
+  bmrFormulaApplies,
   type ActivityLevel,
-  type BmrFormula,
 } from "@/lib/calculations";
+import { BMR_FORMULAS, BMR_FORMULA_INFO, explainEnergy, type BmrFormula } from "@/lib/formulas";
+import { FormulaInfo } from "@/components/FormulaInfo";
 import {
   MACROS,
   MACRO_LABELS,
@@ -45,21 +46,27 @@ export function PlanSetup({
   consultationId,
   hasPlan,
   saved,
+  defaultFormula,
   patient,
 }: {
   consultationId: string;
   hasPlan: boolean;
   saved: PlanSettings | null;
+  /** Her default from Ajustes, used when this consultation has no saved settings. */
+  defaultFormula: BmrFormula;
   patient: { weightKg: number; heightCm: number; age: number; gender: Gender };
 }) {
-  const initial = saved ?? DEFAULT_PLAN_SETTINGS;
+  const initial = saved ?? { ...DEFAULT_PLAN_SETTINGS, formula: defaultFormula };
+  // Valencia is for adults only: minors start on Mifflin
+  const initialFormula = bmrFormulaApplies(initial.formula, patient.age) ? initial.formula : "mifflin";
 
   const [open, setOpen] = useState(!hasPlan);
-  const [formula, setFormula] = useState<BmrFormula>(initial.formula);
+  const [formula, setFormula] = useState<BmrFormula>(initialFormula);
   const [activity, setActivity] = useState<ActivityLevel>(initial.activity);
   const [mealsCount, setMealsCount] = useState(initial.mealsCount);
 
-  const basal = bmr(formula, patient);
+  // Never null here: a formula that doesn't apply can't be picked
+  const basal = bmr(formula, patient) ?? 0;
   const tee = Math.round(basal * ACTIVITY_FACTORS[activity]);
 
   // Until she types a target, the kcal follow the GET
@@ -153,7 +160,7 @@ export function PlanSetup({
           <span className="font-semibold text-text">Parámetros del plan</span>
           {saved && (
             <span className="ml-2 tabular-nums">
-              {fmt(saved.kcalTarget)} kcal · {saved.mealsCount} tiempos · P {saved.macroPct.protein}% / C{" "}
+              {BMR_FORMULA_INFO[saved.formula].short} · {fmt(saved.kcalTarget)} kcal · {saved.mealsCount} tiempos · P {saved.macroPct.protein}% / C{" "}
               {saved.macroPct.carbs}% / G {saved.macroPct.fat}%
             </span>
           )}
@@ -184,11 +191,20 @@ export function PlanSetup({
               label="Fórmula de gasto basal"
               value={formula}
               onChange={setFormula}
-              options={(Object.keys(BMR_FORMULA_LABELS) as BmrFormula[]).map((f) => ({
-                value: f,
-                label: BMR_FORMULA_LABELS[f],
-              }))}
+              options={BMR_FORMULAS.map((f) => {
+                const applies = bmrFormulaApplies(f, patient.age);
+                return {
+                  value: f,
+                  label: BMR_FORMULA_INFO[f].name,
+                  disabled: !applies,
+                  title: applies ? BMR_FORMULA_INFO[f].citation : "Solo para 18 años o más",
+                };
+              })}
             />
+            <p className="mt-1.5 text-[12px] text-text-3">
+              {BMR_FORMULA_INFO[formula].citation}
+              {!bmrFormulaApplies("valencia", patient.age) && " · Valencia solo aplica a 18 años o más."}
+            </p>
           </Field>
           <Field label="Actividad física" htmlFor="activity">
             <Select id="activity" value={activity} onChange={(e) => setActivity(e.target.value as ActivityLevel)}>
@@ -209,6 +225,18 @@ export function PlanSetup({
           <span className="text-text-2">
             GET <b className="font-mono tabular-nums text-text">{fmt(tee)}</b> <span className="text-text-3">kcal</span>
           </span>
+          <FormulaInfo
+            {...explainEnergy({
+              formula,
+              weightKg: patient.weightKg,
+              heightCm: patient.heightCm,
+              age: patient.age,
+              bmr: basal,
+              activityLabel: ACTIVITY_LABELS[activity],
+              activityFactor: ACTIVITY_FACTORS[activity],
+              tee,
+            })}
+          />
         </div>
 
         {/* Target */}

@@ -4,6 +4,7 @@
  */
 
 import type { Gender } from "@prisma/client";
+import type { BmrFormula } from "@/lib/formulas";
 
 export function ageInYears(birthDate: Date, today = new Date()): number {
   let age = today.getFullYear() - birthDate.getFullYear();
@@ -62,19 +63,90 @@ export function bmrHarrisBenedict(params: {
   return (male + female) / 2;
 }
 
-export type BmrFormula = "mifflin" | "harris";
+/** Linear "a × weight + b" equations by age band (upper bound exclusive). */
+type WeightBands = { maxAge: number; a: number; b: number }[];
 
-export const BMR_FORMULA_LABELS: Record<BmrFormula, string> = {
-  mifflin: "Mifflin-St Jeor",
-  harris: "Harris-Benedict",
+function byWeightBands(bands: WeightBands, weightKg: number, age: number): number | null {
+  const band = bands.find((g) => age < g.maxAge);
+  return band ? band.a * weightKg + band.b : null;
+}
+
+function averageForOther(gender: Gender, male: number | null, female: number | null): number | null {
+  if (gender === "MALE") return male;
+  if (gender === "FEMALE") return female;
+  return male != null && female != null ? (male + female) / 2 : null;
+}
+
+/** Valencia et al. (cited as 1992 or 2008), developed in Mexican adults. 18–30 band
+ *  checked against published tables (2026-12-19); 30–60 and 60+ pending confirmation. Only 18+:
+ *  returns null for minors. */
+const VALENCIA: Record<"MALE" | "FEMALE", WeightBands> = {
+  MALE: [
+    { maxAge: 30, a: 13.37, b: 747 },
+    { maxAge: 60, a: 13.08, b: 693 },
+    { maxAge: Infinity, a: 14.21, b: 429 },
+  ],
+  FEMALE: [
+    { maxAge: 30, a: 11.02, b: 679 },
+    { maxAge: 60, a: 10.92, b: 677 },
+    { maxAge: Infinity, a: 10.98, b: 520 },
+  ],
 };
 
-/** BMR with the formula the nutritionist picked. */
+export function bmrValencia(params: { weightKg: number; age: number; gender: Gender }): number | null {
+  const { weightKg: w, age, gender } = params;
+  if (age < 18) return null;
+  return averageForOther(gender, byWeightBands(VALENCIA.MALE, w, age), byWeightBands(VALENCIA.FEMALE, w, age));
+}
+
+/** FAO/WHO/UNU 1985 (Schofield), weight only. */
+const FAO: Record<"MALE" | "FEMALE", WeightBands> = {
+  MALE: [
+    { maxAge: 3, a: 60.9, b: -54 },
+    { maxAge: 10, a: 22.7, b: 495 },
+    { maxAge: 18, a: 17.5, b: 651 },
+    { maxAge: 30, a: 15.3, b: 679 },
+    { maxAge: 60, a: 11.6, b: 879 },
+    { maxAge: Infinity, a: 13.5, b: 487 },
+  ],
+  FEMALE: [
+    { maxAge: 3, a: 61.0, b: -51 },
+    { maxAge: 10, a: 22.5, b: 499 },
+    { maxAge: 18, a: 12.2, b: 746 },
+    { maxAge: 30, a: 14.7, b: 496 },
+    { maxAge: 60, a: 8.7, b: 829 },
+    { maxAge: Infinity, a: 10.5, b: 596 },
+  ],
+};
+
+export function bmrFao(params: { weightKg: number; age: number; gender: Gender }): number | null {
+  const { weightKg: w, age, gender } = params;
+  return averageForOther(gender, byWeightBands(FAO.MALE, w, age), byWeightBands(FAO.FEMALE, w, age));
+}
+
+export type { BmrFormula };
+
+/** Whether a formula can be used at this age (Valencia: adults only). */
+export function bmrFormulaApplies(formula: BmrFormula, age: number): boolean {
+  return formula !== "valencia" || age >= 18;
+}
+
+/** BMR with the formula the nutritionist picked; null when it doesn't apply
+ *  at the patient's age. */
 export function bmr(
   formula: BmrFormula,
   params: { weightKg: number; heightCm: number; age: number; gender: Gender }
-): number {
-  return formula === "harris" ? bmrHarrisBenedict(params) : bmrMifflin(params);
+): number | null {
+  switch (formula) {
+    case "harris":
+      return bmrHarrisBenedict(params);
+    case "valencia":
+      return bmrValencia(params);
+    case "fao":
+      return bmrFao(params);
+    default:
+      return bmrMifflin(params);
+  }
 }
 
 export const ACTIVITY_FACTORS = {

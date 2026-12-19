@@ -5,7 +5,7 @@
  *   metric version: neck, waist, height (+ hip in women).
  * - In-person consultations: Durnin & Womersley (1974) body density from four
  *   skinfolds (biceps, triceps, subscapular, suprailiac), converted to % fat with
- *   Siri (1961).
+ *   Siri (1961, default) or Brozek (1963), as the nutritionist picks.
  * - Reference ranges: Gallagher et al. 2000, "Healthy percentage body fat ranges",
  *   Am J Clin Nutr 72:694–701 (adults 20–79, by sex and age group).
  *
@@ -14,8 +14,9 @@
  */
 
 import type { Gender } from "@prisma/client";
+import { DEFAULT_FAT_EQUATION, type BodyFatMethodId, type FatEquation } from "@/lib/formulas";
 
-export type BodyFatMethod = "manual" | "skinfolds" | "navy";
+export type BodyFatMethod = BodyFatMethodId;
 
 export const BODY_FAT_METHOD_LABELS: Record<BodyFatMethod, string> = {
   manual: "capturado",
@@ -96,18 +97,27 @@ export function skinfoldCount(s: Skinfolds): number {
   return [s.biceps, s.triceps, s.subscapular, s.suprailiac].filter((v) => v != null && v > 0).length;
 }
 
-export function durninWomersleyBodyFat(p: { gender: Gender; age: number } & Skinfolds): number | null {
+/** Density → % fat. */
+export function densityToFatPct(density: number, equation: FatEquation): number {
+  return equation === "brozek" ? 457 / density - 414.2 : 495 / density - 450;
+}
+
+/** Body density (g/cm³) from the four skinfolds, Durnin-Womersley. */
+export function durninWomersleyDensity(p: { gender: Gender; age: number } & Skinfolds): number | null {
   if (skinfoldCount(p) < 4) return null;
   const sum = p.biceps! + p.triceps! + p.subscapular! + p.suprailiac!;
-
   const forSex = (sex: "MALE" | "FEMALE") => () => {
     const { c, m } = DW_COEFFICIENTS[sex].find((g) => p.age <= g.maxAge)!;
-    const density = c - m * Math.log10(sum);
-    return 495 / density - 450; // Siri
+    return c - m * Math.log10(sum);
   };
+  return byGender(p.gender, forSex("MALE"), forSex("FEMALE"));
+}
 
-  const pct = byGender(p.gender, forSex("MALE"), forSex("FEMALE"));
-  return pct == null ? null : plausible(pct);
+export function durninWomersleyBodyFat(
+  p: { gender: Gender; age: number; equation?: FatEquation } & Skinfolds
+): number | null {
+  const density = durninWomersleyDensity(p);
+  return density == null ? null : plausible(densityToFatPct(density, p.equation ?? DEFAULT_FAT_EQUATION));
 }
 
 // ─── Which value counts ───────────────────────────────────────────────────────
@@ -126,10 +136,14 @@ export function resolveBodyFat(p: {
   waistCm?: number | null;
   hipCm?: number | null;
   skinfolds: Skinfolds;
-}): { pct: number; method: BodyFatMethod } | null {
+  /** Density → % equation for skinfolds; Navy and typed values don't use it. */
+  fatEquation?: FatEquation;
+}): { pct: number; method: BodyFatMethod; density?: number; fatEquation?: FatEquation } | null {
   if (p.manualPct != null && p.manualPct > 0) return { pct: round1(p.manualPct), method: "manual" };
-  const dw = durninWomersleyBodyFat({ gender: p.gender, age: p.age, ...p.skinfolds });
-  if (dw != null) return { pct: dw, method: "skinfolds" };
+  const equation = p.fatEquation ?? DEFAULT_FAT_EQUATION;
+  const density = durninWomersleyDensity({ gender: p.gender, age: p.age, ...p.skinfolds });
+  const dw = density == null ? null : plausible(densityToFatPct(density, equation));
+  if (dw != null && density != null) return { pct: dw, method: "skinfolds", density, fatEquation: equation };
   const navy = navyBodyFat(p);
   if (navy != null) return { pct: navy, method: "navy" };
   return null;

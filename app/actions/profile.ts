@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { normalizeMxPhone } from "@/lib/whatsapp/link";
+import { BMR_FORMULAS, FAT_EQUATIONS } from "@/lib/formulas";
 
 const ProfileInput = z.object({
   name: z.string().min(2, "El nombre es demasiado corto"),
@@ -46,6 +47,26 @@ export async function updateProfile(formData: FormData) {
   });
 
   // Refreshes the sidebar name (layout) and the PDF data
+  revalidatePath("/", "layout");
+  return { ok: true as const };
+}
+
+const FormulaSettingsInput = z.object({
+  defaultBmrFormula: z.enum(BMR_FORMULAS, "Elige una fórmula de gasto basal"),
+  defaultFatEquation: z.enum(FAT_EQUATIONS, "Elige una ecuación de % de grasa"),
+});
+
+/** Saves the formulas new consultations and plans start from. */
+export async function updateFormulaSettings(formData: FormData) {
+  const { userId } = await requireUser();
+
+  const parsed = FormulaSettingsInput.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues.map((i) => i.message).join(", ") };
+  }
+
+  await prisma.user.update({ where: { id: userId }, data: parsed.data });
+
   revalidatePath("/", "layout");
   return { ok: true as const };
 }

@@ -2,13 +2,27 @@
 
 import { useState, useTransition } from "react";
 import { createConsultation } from "@/app/actions/consultations";
-import { bmi, bmrMifflin, ACTIVITY_FACTORS, classifyBmi } from "@/lib/calculations";
+import { bmi, bmr, ACTIVITY_FACTORS, ACTIVITY_LABELS, classifyBmi } from "@/lib/calculations";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
 import { Textarea } from "@/components/ui/Input";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { BodyFatReference } from "@/components/BodyFatReference";
-import { BODY_FAT_METHOD_LABELS, classifyBodyFat, resolveBodyFat, skinfoldCount } from "@/lib/bodyFat";
+import { classifyBodyFat, resolveBodyFat, skinfoldCount } from "@/lib/bodyFat";
+import {
+  BMI_INFO,
+  BMR_FORMULA_INFO,
+  DENSITY_INFO,
+  FAT_EQUATIONS,
+  FAT_EQUATION_INFO,
+  bodyFatMethodLabel,
+  explainBodyFat,
+  explainEnergy,
+  type FatEquation,
+  type FormulaDefaults,
+} from "@/lib/formulas";
+import { FormulaInfo } from "@/components/FormulaInfo";
+import { Segmented } from "@/components/ui/Segmented";
 import { Button } from "@/components/ui/Button";
 import type { Gender } from "@prisma/client";
 
@@ -17,11 +31,15 @@ export function ConsultationForm({
   patientId,
   age,
   gender,
+  defaults,
 }: {
   patientId: string;
   age: number;
   gender: Gender;
+  defaults: FormulaDefaults;
 }) {
+  // Per-consultation choice; starts from the nutritionist's default in Ajustes
+  const [fatEquation, setFatEquation] = useState<FatEquation>(defaults.fatEquation);
   const [weight, setWeight] = useState("");
   const [height, setHeight] = useState("");
   // Fields that feed the body fat calculation
@@ -56,10 +74,10 @@ export function ConsultationForm({
   const hasBasics = w > 0 && h > 0;
   const bmiValue = hasBasics ? bmi(w, h) : null;
   const bmiClass = bmiValue != null ? classifyBmi(bmiValue) : null;
-  // Total energy expenditure (GET in the UI), assuming a sedentary activity factor
-  const tee = hasBasics
-    ? Math.round(bmrMifflin({ weightKg: w, heightCm: h, age, gender }) * ACTIVITY_FACTORS.sedentary)
-    : null;
+  // Total energy expenditure (GET in the UI) with her default BMR formula and a
+  // sedentary factor; the plan step lets her change both
+  const basal = hasBasics ? bmr(defaults.bmrFormula, { weightKg: w, heightCm: h, age, gender }) : null;
+  const tee = basal != null ? Math.round(basal * ACTIVITY_FACTORS.sedentary) : null;
 
   // Same rule as the server: typed > 4 skinfolds > Navy
   const n = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -75,6 +93,7 @@ export function ConsultationForm({
         waistCm: n(m.waist),
         hipCm: n(m.hip),
         skinfolds,
+        fatEquation,
       })
     : null;
   const bodyFatClass = bodyFat ? classifyBodyFat(bodyFat.pct, age, gender) : null;
@@ -139,7 +158,19 @@ export function ConsultationForm({
                 <NumberInput id="skinfoldSuprailiac" name="skinfoldSuprailiac" unit="mm" decimals={1} {...bind("suprailiac")} />
               </Field>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-4 py-3 text-[12.5px]">
+              <span className="text-text-3">
+                Densidad: <span className="text-text-2">{DENSITY_INFO.name}</span> · a % de grasa con
+              </span>
+              <Segmented
+                label="Ecuación de densidad a % de grasa"
+                value={fatEquation}
+                onChange={setFatEquation}
+                options={FAT_EQUATIONS.map((f) => ({ value: f, label: FAT_EQUATION_INFO[f].name }))}
+              />
+            </div>
           </details>
+          <input type="hidden" name="fatEquation" value={fatEquation} />
 
           {/* "Calculado" strip */}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-ctl bg-surface-2 px-4 py-2.5 text-[13px]">
@@ -150,10 +181,45 @@ export function ConsultationForm({
                 {bmiValue != null ? bmiValue.toFixed(1) : "—"}
               </b>
               {bmiClass && <span className="ml-1 text-text-3">{bmiClass.label}</span>}
+              {bmiValue != null && (
+                <FormulaInfo
+                  className="ml-1.5"
+                  title={BMI_INFO.name}
+                  citation={BMI_INFO.citation}
+                  note={BMI_INFO.note}
+                  steps={[
+                    { label: "Peso", value: `${w} kg` },
+                    { label: "Talla", value: `${h} cm` },
+                    { label: "IMC", value: bmiValue.toFixed(1) },
+                  ]}
+                />
+              )}
             </span>
             <span className="text-text-2">
               GET <b className="font-mono tabular-nums text-text">{tee != null ? tee.toLocaleString("es-MX") : "—"}</b>
-              <span className="ml-1 text-text-3">kcal</span>
+              <span className="ml-1 text-text-3">
+                kcal · {BMR_FORMULA_INFO[defaults.bmrFormula].short}, sedentaria
+              </span>
+              {hasBasics && (
+                <FormulaInfo
+                  className="ml-1.5"
+                  {...explainEnergy({
+                    formula: defaults.bmrFormula,
+                    weightKg: w,
+                    heightCm: h,
+                    age,
+                    bmr: basal,
+                    activityLabel: ACTIVITY_LABELS.sedentary,
+                    activityFactor: ACTIVITY_FACTORS.sedentary,
+                    tee,
+                  })}
+                  note={
+                    basal == null
+                      ? `${BMR_FORMULA_INFO[defaults.bmrFormula].name} no aplica a menores de 18 años; elige otra fórmula en el paso del plan.`
+                      : "La actividad y la fórmula se ajustan en el paso previo del plan."
+                  }
+                />
+              )}
             </span>
             <span className="text-text-2">
               % grasa{" "}
@@ -162,8 +228,28 @@ export function ConsultationForm({
               </b>
               {bodyFat && bodyFatClass && (
                 <span className="ml-1 text-text-3">
-                  {bodyFatClass.label} · {BODY_FAT_METHOD_LABELS[bodyFat.method]}
+                  {bodyFatClass.label} · {bodyFatMethodLabel(bodyFat.method, bodyFat.fatEquation)}
                 </span>
+              )}
+              {bodyFat && (
+                <FormulaInfo
+                  className="ml-1.5"
+                  align="right"
+                  {...explainBodyFat({
+                    method: bodyFat.method,
+                    pct: bodyFat.pct,
+                    fatEquation: bodyFat.fatEquation,
+                    density: bodyFat.density,
+                    skinfoldSum:
+                      foldsFilled === 4
+                        ? skinfolds.biceps! + skinfolds.triceps! + skinfolds.subscapular! + skinfolds.suprailiac!
+                        : null,
+                    neckCm: n(m.neck),
+                    waistCm: n(m.waist),
+                    hipCm: n(m.hip),
+                    heightCm: h,
+                  })}
+                />
               )}
             </span>
           </div>
