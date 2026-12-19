@@ -10,6 +10,7 @@ export type PlanInput = {
     waistCm?: number | null;
     hipCm?: number | null;
     armCm?: number | null;
+    neckCm?: number | null;
     bodyFatPct?: number | null;
   };
   diagnosis?: string;

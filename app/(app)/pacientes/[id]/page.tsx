@@ -19,13 +19,14 @@ const METRICS: {
   key: string;
   label: string;
   unit: string;
-  value: (c: { weight: number; height: number; bodyFatPct: number | null; waist: number | null; hip: number | null; arm: number | null }) => number | null;
+  value: (c: { weight: number; height: number; bodyFatPct: number | null; waist: number | null; hip: number | null; neck: number | null; arm: number | null }) => number | null;
 }[] = [
   { key: "weight", label: "Peso", unit: "kg", value: (c) => c.weight },
   { key: "bmi", label: "IMC", unit: "", value: (c) => bmi(c.weight, c.height) },
   { key: "bodyFat", label: "% grasa", unit: "%", value: (c) => c.bodyFatPct },
   { key: "waist", label: "Cintura", unit: "cm", value: (c) => c.waist },
   { key: "hip", label: "Cadera", unit: "cm", value: (c) => c.hip },
+  { key: "neck", label: "Cuello", unit: "cm", value: (c) => c.neck },
   { key: "arm", label: "Brazo", unit: "cm", value: (c) => c.arm },
 ];
 
