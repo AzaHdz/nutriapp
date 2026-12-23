@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { TIER_LIMITS, startOfMonth } from "@/lib/limits";
 import { formatShortDate, formatLongDate } from "@/lib/format";
-import { setAccountStatus, assignTier, saveAdminNote } from "@/app/actions/admin";
+import { setAccountStatus, assignTier, saveAdminNote, saveFormKey } from "@/app/actions/admin";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
@@ -33,6 +33,7 @@ export default async function AdminAccountPage({
       tierUpdatedAt: true,
       suspendedAt: true,
       adminNotes: true,
+      formKey: { select: { key: true, allowedOrigins: true, active: true } },
       _count: { select: { patients: true, consultations: true } },
     },
   });
@@ -206,6 +207,43 @@ export default async function AdminAccountPage({
               />
               <Button size="sm" variant="secondary" className="self-end">
                 Guardar nota
+              </Button>
+            </form>
+          </Card>
+
+          <Card className="p-4.5">
+            <div className="mb-2.5 text-sm font-bold text-text">Formulario del sitio web</div>
+            <p className="mb-3 text-[12.5px] text-text-3">
+              Conecta el formulario de su sitio con su módulo Prospectos. Un dominio por línea.
+            </p>
+            <form action={saveFormKey} className="flex flex-col gap-2.5">
+              <input type="hidden" name="userId" value={user.id} />
+              <textarea
+                name="origins"
+                aria-label="Dominios permitidos"
+                defaultValue={user.formKey?.allowedOrigins.join("\n")}
+                rows={3}
+                required
+                placeholder="https://susitio.com"
+                className="w-full rounded-ctl border border-border-strong bg-surface px-2.5 py-2 text-sm text-text"
+              />
+              <label className="flex items-center gap-2 text-sm text-text-2">
+                <input
+                  type="checkbox"
+                  name="active"
+                  value="true"
+                  defaultChecked={user.formKey?.active ?? true}
+                  className="accent-primary"
+                />
+                Recibe registros
+              </label>
+              {user.formKey && (
+                <p className="text-[12.5px] text-text-3">
+                  Llave pública: <code className="font-mono break-all text-text-2">{user.formKey.key}</code>
+                </p>
+              )}
+              <Button size="sm" variant="secondary" className="self-end">
+                {user.formKey ? "Guardar" : "Conectar formulario"}
               </Button>
             </form>
           </Card>

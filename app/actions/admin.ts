@@ -1,9 +1,11 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { normalizeOrigin } from "@/lib/prospects";
 import { createResetToken, resetUrl } from "@/lib/resetTokens";
 
 const StatusInput = z.object({
@@ -94,6 +96,35 @@ export async function saveAdminNote(formData: FormData) {
   await prisma.user.update({
     where: { id: userId },
     data: { adminNotes: note.trim() || null },
+  });
+
+  revalidatePath(`/admin/cuentas/${userId}`);
+}
+
+const FormKeyInput = z.object({
+  userId: z.string().min(1),
+  origins: z.string().max(1000),
+  active: z.string().optional(), // an unchecked checkbox is not sent at all
+});
+
+/** Connects (or edits) the public form of the nutritionist's website. The key is
+ *  created once and never changes: the site has it baked in. */
+export async function saveFormKey(formData: FormData) {
+  await requireAdmin();
+
+  const parsed = FormKeyInput.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) throw new Error("Datos inválidos");
+  const { userId } = parsed.data;
+  const active = parsed.data.active === "true";
+
+  const typed = parsed.data.origins.split(/[\s,]+/).filter(Boolean);
+  const allowedOrigins = [...new Set(typed.map(normalizeOrigin))].filter((o) => o !== null);
+  if (allowedOrigins.length === 0) throw new Error("Escribe al menos un dominio válido.");
+
+  await prisma.formKey.upsert({
+    where: { userId },
+    create: { userId, active, allowedOrigins, key: `pk_${randomBytes(16).toString("hex")}` },
+    update: { active, allowedOrigins },
   });
 
   revalidatePath(`/admin/cuentas/${userId}`);

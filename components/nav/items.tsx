@@ -9,6 +9,7 @@ import {
   InboxIcon,
   PlanIcon,
   ShieldIcon,
+  UserPlusIcon,
   UsersIcon,
 } from "./icons";
 
@@ -24,6 +25,7 @@ export type NavItem = {
 export type NavBadges = {
   todaysAppointments: number;
   pendingPlans: number;
+  newProspects: number;
   newRequests: number;
   backlogInbox: number;
 };
@@ -38,7 +40,16 @@ const count = (n: number) => (n > 0 ? n : undefined);
  * - secondary: on mobile they live under "Más".
  * - admin: only for ADMIN accounts.
  */
-export function getNavItems({ role, badges }: { role: Role; badges: NavBadges }) {
+export function getNavItems({
+  role,
+  hasForm,
+  badges,
+}: {
+  role: Role;
+  /** The account has a website form connected; without it there is nothing to show. */
+  hasForm: boolean;
+  badges: NavBadges;
+}) {
   const main: NavItem[] = [
     { href: "/dashboard", label: "Inicio", icon: <HomeIcon /> },
     { href: "/agenda", label: "Agenda", icon: <CalendarIcon />, badge: count(badges.todaysAppointments) },
@@ -46,6 +57,9 @@ export function getNavItems({ role, badges }: { role: Role; badges: NavBadges })
     { href: "/consultas", label: "Consultas", icon: <ClipboardIcon /> },
   ];
   const secondary: NavItem[] = [
+    ...(hasForm
+      ? [{ href: "/prospectos", label: "Prospectos", icon: <UserPlusIcon />, badge: count(badges.newProspects) }]
+      : []),
     { href: "/planes", label: "Planes", icon: <PlanIcon />, badge: count(badges.pendingPlans) },
     { href: "/ajustes", label: "Ajustes", icon: <GearIcon /> },
     { href: "/sugerencias", label: "Sugerencias", icon: <BulbIcon /> },

@@ -14,6 +14,7 @@ const PatientInput = z.object({
   phone: z.string().optional(),
   notes: z.string().optional(),
   consent: z.coerce.boolean(),
+  prospectId: z.string().optional(), // set when converting a prospect
 });
 
 export async function createPatient(formData: FormData) {
@@ -28,26 +29,38 @@ export async function createPatient(formData: FormData) {
     throw new Error("Se requiere el consentimiento del paciente para el tratamiento de sus datos de salud.");
   }
 
-  const patient = await prisma.patient.create({
-    data: {
-      userId,
-      name: d.name,
-      birthDate: d.birthDate,
-      gender: d.gender,
-      email: d.email || null,
-      phone: d.phone || null,
-      notes: d.notes || null,
-      consentAt: new Date(),
-    },
+  const patient = await prisma.$transaction(async (tx) => {
+    const created = await tx.patient.create({
+      data: {
+        userId,
+        name: d.name,
+        birthDate: d.birthDate,
+        gender: d.gender,
+        email: d.email || null,
+        phone: d.phone || null,
+        notes: d.notes || null,
+        consentAt: new Date(),
+      },
+    });
+    if (d.prospectId) {
+      // Scoped by userId and only once: a prospect already converted stays linked
+      const r = await tx.prospect.updateMany({
+        where: { id: d.prospectId, userId, patientId: null },
+        data: { patientId: created.id, status: "PATIENT" },
+      });
+      if (r.count === 0) throw new Error("Ese prospecto ya es paciente o no existe.");
+    }
+    return created;
   });
 
   revalidatePath("/pacientes");
+  if (d.prospectId) revalidatePath("/prospectos");
   redirect(`/pacientes/${patient.id}`);
 }
 
 /** Same fields as creation, minus consent: it was granted once and is not
  *  edited from here. */
-const UpdatePatientInput = PatientInput.omit({ consent: true }).extend({
+const UpdatePatientInput = PatientInput.omit({ consent: true, prospectId: true }).extend({
   patientId: z.string().min(1),
 });
 
