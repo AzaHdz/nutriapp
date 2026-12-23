@@ -34,6 +34,12 @@ export default async function AppLayout({
     },
   });
 
+  // "Prospectos" only exists for accounts with a website form connected.
+  const [formKey, newProspects] = await Promise.all([
+    prisma.formKey.findUnique({ where: { userId }, select: { id: true } }),
+    prisma.prospect.count({ where: { userId, status: "NEW" } }),
+  ]);
+
   // Admin-only badges: unreviewed suggestions and untriaged backlog items.
   const [newRequests, backlogInbox] =
     role === "ADMIN"
@@ -45,7 +51,11 @@ export default async function AppLayout({
 
   const displayName = session?.user?.name ?? session?.user?.email ?? "Nutriólogo(a)";
 
-  const nav = getNavItems({ role, badges: { todaysAppointments, pendingPlans, newRequests, backlogInbox } });
+  const nav = getNavItems({
+    role,
+    hasForm: !!formKey,
+    badges: { todaysAppointments, pendingPlans, newProspects, newRequests, backlogInbox },
+  });
 
   return (
     <div className="flex min-h-screen">

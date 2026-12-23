@@ -46,6 +46,9 @@ model User {
   consultations        Consultation[]
   featureRequests      FeatureRequest[]
   appointments         Appointment[]
+  prospects            Prospect[]
+  weeklyMenus          WeeklyMenu[]
+  formKey              FormKey?
 }
 
 enum Role {
@@ -116,6 +119,7 @@ model Patient {
   createdAt     DateTime       @default(now())
   consultations Consultation[]
   appointments  Appointment[]
+  prospect      Prospect?
 
   @@index([userId])
 }
@@ -291,4 +295,85 @@ enum BacklogStatus {
   IN_PROGRESS
   DONE
   WONT_FIX
+}
+
+// ── Prospects: people who sign up on the nutritionist's own website ──
+// No health data here, on purpose: only contact details, channel and consent.
+
+model Prospect {
+  id             String          @id @default(cuid())
+  // Multi-tenant isolation: every prospect belongs to a nutritionist
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  whatsapp       String // E.164 without "+" (525512345678)
+  email          String?
+  channel        ProspectChannel
+  referredBy     String?
+  status         ProspectStatus  @default(NEW)
+  // Proof of consent: the exact text accepted, when and from where
+  consentAt      DateTime
+  consentText    String
+  consentIp      String?
+  createdAt      DateTime        @default(now())
+  lastDownloadAt DateTime        @default(now())
+  // Set when the prospect becomes a patient
+  patientId      String?         @unique
+  patient        Patient?        @relation(fields: [patientId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, whatsapp])
+  @@index([userId, createdAt])
+}
+
+enum ProspectChannel {
+  INSTAGRAM
+  FACEBOOK
+  TIKTOK
+  WHATSAPP
+  GOOGLE
+  REFERRAL
+  OTHER
+}
+
+enum ProspectStatus {
+  NEW
+  CONTACTED
+  BOOKED
+  PATIENT
+}
+
+/// The public form always hands out the most recently uploaded one.
+model WeeklyMenu {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  url       String
+  fileName  String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// Ties a public website form to a nutritionist. The key is not a secret: it
+/// travels in the site's JavaScript; the origins limit where it can be used.
+model FormKey {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key            String   @unique
+  allowedOrigins String[]
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+}
+
+/// One row per public form submission, only to rate-limit. Pruned after a day.
+model FormHit {
+  id        String   @id @default(cuid())
+  ip        String
+  whatsapp  String
+  createdAt DateTime @default(now())
+
+  @@index([ip, createdAt])
+  @@index([whatsapp, createdAt])
+  @@index([createdAt])
 }
